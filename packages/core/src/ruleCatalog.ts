@@ -82,10 +82,10 @@ export const RULES: Record<string, RuleMetadata> = {
   A007: {
     code: "A007",
     severity: "error",
-    title: "Image has no source file",
+    title: "Image file is not in the document",
     fixable: "manual-only",
     manualFix:
-      "Delete the broken image and insert it again from the original file.",
+      "The document points at an image file instead of containing one \u2014 usually because the picture was added as a link rather than inserted, or because the file it points to has since been moved, renamed or deleted. It still looks right on the computer that holds the original, which is what makes this easy to miss: on any other machine the frame is empty, and a PDF export leaves a blank space where the figure should be. Delete the frame and insert the picture again from your computer (in PowerPoint, Insert > Pictures > This Device, not Link to File), then give it alt text.",
     appliesTo: "all",
   },
   A008: {

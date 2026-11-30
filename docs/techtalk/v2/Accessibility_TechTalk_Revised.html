@@ -180,6 +180,52 @@ body{
 .ic{width:1.9em;height:1.9em;display:block}
 .ic.sm{width:1.25em;height:1.25em}
 
+/* Thanksgiving sign-off on the final slide. Both the badge and the confetti
+   are added from the slide's INDEX, not its content, so reordering the deck
+   keeps them on whatever slide ends up last. */
+.turkey{
+  position:absolute;top:2.5em;right:1.6em;z-index:4;
+  display:flex;align-items:center;gap:.45em;
+  background:var(--white);border:.075em solid var(--rule-soft);
+  border-radius:2em;padding:.4em .9em .4em .65em;
+  box-shadow:var(--shadow);
+  font-family:var(--condensed);font-weight:700;
+  text-transform:uppercase;letter-spacing:.12em;
+  font-size:1em;color:var(--cardinal);
+  animation:turkey-in .5s ease-out both;
+}
+.turkey .bird{font-size:1.7em;line-height:1;letter-spacing:0}
+@keyframes turkey-in{from{opacity:0;transform:translateY(-.5em) scale(.92)}to{opacity:1;transform:none}}
+
+/* The confetti canvas covers the stage and never takes pointer events, so it
+   cannot get between the audience and the deck controls. */
+#confetti{position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
+
+/* The open-floor mic (the questions slide). It is a .card first, so it
+   keeps the tag/heading/body type of the card beside it; this only centres
+   it and adds the rings. The rings are decoration: the words say "ask a
+   question" on their own, which is what makes it safe for the
+   prefers-reduced-motion rule below to stop them dead. */
+.mic-panel{align-items:center;justify-content:center;text-align:center;gap:.5em;padding:1.5em 1.2em}
+.mic-stage{position:relative;display:grid;place-items:center;width:7em;height:7em;margin-bottom:.15em}
+.mic-ring{
+  position:absolute;inset:0;border-radius:50%;
+  border:.1em solid var(--cardinal);opacity:0;
+  animation:mic-pulse 2.4s ease-out infinite;
+}
+.mic-ring:nth-of-type(2){animation-delay:.8s}
+.mic-ring:nth-of-type(3){animation-delay:1.6s}
+.mic-disc{
+  position:relative;width:3.5em;height:3.5em;border-radius:50%;
+  background:var(--cardinal);display:grid;place-items:center;
+  box-shadow:var(--shadow);
+}
+.mic-disc .ic{width:1.9em;height:1.9em;color:var(--white)}
+@keyframes mic-pulse{
+  0%{transform:scale(.5);opacity:.6}
+  100%{transform:scale(1);opacity:0}
+}
+
 /* ------------------------- interactive ------------------------------ */
 .switch{
   display:inline-flex;background:var(--white);border:.075em solid var(--rule);
@@ -469,6 +515,7 @@ kbd{
 
 <svg class="sr-only" aria-hidden="true" focusable="false"><defs>
 <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></symbol>
 <symbol id="i-ear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.5a5.5 5.5 0 0 0-5.5 5.5c0 2 .8 3 1.7 4.2.8 1 1.3 1.8 1.3 3.3a3 3 0 0 0 5.9.7"/><path d="M8.8 8.8a2.6 2.6 0 0 1 5.2.2c0 1.6-1.8 2.2-1.8 3.8"/><path d="M17.5 5.2a7.6 7.6 0 0 1 0 10.1M20 2.8a11 11 0 0 1 0 14.9"/></symbol>
 <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2.8 9 5-9 5-9-5 9-5Z"/><path d="m3 12.8 9 5 9-5"/><path d="m3 17.2 9 5 9-5"/></symbol>
 <symbol id="i-heading" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16M15 4v16M5 12h10"/><path d="M19 10.5v9.5"/></symbol>
@@ -502,6 +549,7 @@ kbd{
     <span class="count"><span id="cnum">1</span> / <span id="ctot">32</span></span>
   </div>
   <div id="slides"></div>
+  <canvas id="confetti" aria-hidden="true"></canvas>
   <p id="live" class="sr-only" aria-live="polite" role="status"></p>
   <div id="progress" aria-hidden="true"><i></i></div>
   <output id="timer" data-running="false">00:00</output>
@@ -863,16 +911,16 @@ const SLIDES = [
 
 /* 11 --------------------------------------------------------------- */
 {
-  sec: 'What I built', title: 'Three tools, in plain English',
+  sec: 'What I built', title: 'Three tools',
   html: `
     <p class="eyebrow">03 &middot; The tools</p>
-    <h2>Three tools, in plain English</h2>
+    <h2>Three tools</h2>
     <p class="standfirst">These are the three parts of the prototype and what each one is designed to do.</p>
     <div class="slide-body">
       <div class="cards c3">
         <div class="card">
           <span class="ic">${ic('search')}</span>
-          <span class="tag">internally: "Checker"</span>
+          <span class="tag">internally: "Accessibility Checker"</span>
           <h3>A second pair of eyes inside Google Docs</h3>
           <p>An add-on that reads the document you already have open and lists what
           is wrong, in a sidebar, where you are already working. You do not have to switch editors.</p>
@@ -1003,7 +1051,7 @@ const SLIDES = [
         </div>
         <div class="card" style="background:#1E1E21;border-color:#2E2E32">
           <span class="tag">Demo 3</span>
-          <h3 style="color:#fff">The split table</h3>
+          <h3 style="color:#fff">The split table - still on works</h3>
           <p style="color:#B9B6B4">A PDF table running across two pages. Page two has no
           headers of its own, so the tool offers to point its cells at page one's
           headings instead of inventing a header row that is really data.</p>
@@ -1013,7 +1061,7 @@ const SLIDES = [
         <a class="demolink" href="https://accessibility-workbench.nzenwatasinclair.workers.dev/workbench" target="_blank" rel="noopener">
           ${ic('wrench','sm')} Open the Workbench
         </a>
-        <span style="color:#8E8B89;font-size:.85em;margin-left:1em">If the Wi-Fi gives us trouble, I can run it locally.</span>
+       
       </p>
     </div>`,
   notes: ['HAVE THE FILES ALREADY OPEN IN ANOTHER TAB. Do not upload live if you can avoid it.',
@@ -1297,34 +1345,7 @@ const SLIDES = [
 },
 
 /* 31 --------------------------------------------------------------- */
-{
-  sec: 'Close', title: 'Questions for you',
-  html: `
-    <p class="eyebrow">08 &middot; Feedback and Questions</p>
-    <h2>I would like to hear your thoughts</h2>
-    <div class="slide-body">
-      <div class="cards c3">
-        <div class="card"><span class="ic">${ic('people')}</span><span class="tag">Faculty and staff</span>
-          <h3>Which accessibility task eats the most of your time?</h3>
-          <p>If I could automate exactly one thing for you, what should it be?</p></div>
-        <div class="card"><span class="ic">${ic('code')}</span><span class="tag">Developers</span>
-          <h3>Where is the line between software and judgement?</h3>
-          <p>Which of these issues could a tool fix automatically, and which should require instructor review?</p></div>
-        <div class="card"><span class="ic">${ic('search')}</span><span class="tag">Students</span>
-          <h3>What would make course material easier to get through?</h3>
-          <p>Especially if you have ever fought with a PDF on a phone, a screen reader
-          or a slow connection.</p></div>
-      </div>
-      <div class="callout" style="margin-top:1.4em;background:var(--sky)">
-        <span class="ic">${ic('wrench')}</span>
-        <span><b>Try it with a document.</b> If you have a document you are not sure about,
-        I will run it through the tool and tell you honestly what it finds,
-        including issues that still need manual review.</span>
-      </div>
-    </div>`,
-  notes: ['Ask the audience which accessibility tasks take the most time in their current workflow.',
-          'Invite faculty and students to share documents or examples that could help inform future testing.']
-},
+
 
 /* 32 --------------------------------------------------------------- */
 {
@@ -1351,9 +1372,7 @@ const SLIDES = [
             <h3>Digital Accessibility</h3>
             <p>BSU Digital Accessibility resources and the academic readiness
             announcement. YuJa Panorama scoring model documentation.</p></div>
-          <div class="card" style="border-color:var(--cardinal)"><span class="tag">This deck</span>
-            <h3>This presentation</h3>
-            <p>The slides include keyboard navigation and speaker notes. I welcome feedback on the presentation itself.</p></div>
+         
           <div class="card"><span class="tag">Thanks</span>
             <h3>Dr. Jay Bagga &middot; Carlos Lopez-Mercado &middot; Darren Denham</h3>
             <p>And to everyone who is about to hand me a broken PDF.</p></div>
@@ -1363,7 +1382,38 @@ const SLIDES = [
     <p class="footnote">Sinclair Nzenwata &middot; CS 499 independent study &middot; Ball State University &middot; 30 November 2026</p>`,
   notes: ['Leave this up during questions.',
           'Invite the audience to give feedback on the presentation\'s own accessibility.']
-}
+},
+{
+  sec: 'Close', title: 'Questions for you',
+  html: `
+    <p class="eyebrow">08 &middot; Feedback and Questions</p>
+    <h2>I would like to hear your thoughts and questions</h2>
+    <div class="slide-body">
+      <div class="cards c2">
+        <div class="card"><span class="ic">${ic('people')}</span><span class="tag">Faculty and staff</span>
+          <h3>Which accessibility task eats the most of your time?</h3>
+          <p>If I could automate exactly one thing for you, what should it be?</p></div>
+        <div class="card mic-panel">
+          <span class="mic-stage" aria-hidden="true">
+            <span class="mic-ring"></span><span class="mic-ring"></span><span class="mic-ring"></span>
+            <span class="mic-disc">${ic('mic')}</span>
+          </span>
+          <span class="tag">Over to you</span>
+          <h3>The floor is open</h3>
+          <p>Questions, or a document that has been giving you trouble,
+          now is the time.</p></div>
+      </div>
+      <div class="callout" style="margin-top:1.4em;background:var(--sky)">
+        <span class="ic">${ic('wrench')}</span>
+        <span><b>Try it with a document.</b> If you have a document you are not sure about,
+        I will run it through the tool and tell you honestly what it finds,
+        including issues that still need manual review.</span>
+      </div>
+    </div>`,
+  notes: ['Ask the audience which accessibility tasks take the most time in their current workflow.',
+          'Then stop talking and open the floor - this slide is the question time, not a summary.',
+          'Invite faculty and students to share documents or examples that could help inform future testing.']
+},
 
 ];
 
@@ -1395,6 +1445,13 @@ SLIDES.forEach((s, i) => {
   el.setAttribute('aria-label', (i + 1) + ' of ' + SLIDES.length + ': ' + s.title);
   el.hidden = true;
   el.innerHTML = s.html;
+  // The sign-off belongs to the end of the talk, wherever that slide moves to.
+  if (i === SLIDES.length - 1) {
+    const t = document.createElement('p');
+    t.className = 'turkey';
+    t.innerHTML = '<span class="bird" aria-hidden="true">\u{1F983}</span>Happy Thanksgiving';
+    el.appendChild(t);
+  }
   $$('[data-stepper]', el).forEach((w, k) => {
     const panel = $('[data-panels]', w);
     const pid = 'panel-' + (i + 1) + '-' + k;
@@ -1432,8 +1489,110 @@ function go(n) {
 
   renderNotes();
   animate(el);
+  // The end of the talk gets a celebration; leaving it clears one in flight.
+  if (cur === SLIDES.length - 1) confetti.fire(); else confetti.stop();
   try { history.replaceState(null, '', '#' + (cur + 1)); } catch (e) {}
 }
+/* ---- confetti for the end of the talk ------------------------------
+   Two bursts from the bottom corners, in the brand palette. It is purely
+   decorative: the canvas is aria-hidden and takes no pointer events, and
+   prefers-reduced-motion skips it altogether, so nothing in the talk
+   depends on having seen it. */
+const confetti = (() => {
+  const canvas = $('#confetti');
+  const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+  const COLORS = ['#BA0C2F', '#FDDE69', '#AEDBE9', '#BAD57E', '#0079A7', '#FFFFFF'];
+  let pieces = [];
+  let raf = null;
+  let last = 0;
+
+  function fit() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.round(r.width * dpr));
+    canvas.height = Math.max(1, Math.round(r.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return r;
+  }
+
+  function burst(x, y, aim, w) {
+    for (let i = 0; i < 70; i++) {
+      const angle = aim + (Math.random() - 0.5) * 0.9;
+      const speed = w * (0.55 + Math.random() * 0.65);
+      pieces.push({
+        x: x, y: y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        size: w * 0.012 + Math.random() * w * 0.012,
+        tilt: Math.random() * Math.PI,
+        spin: (Math.random() - 0.5) * 0.3,
+        color: COLORS[(Math.random() * COLORS.length) | 0],
+        life: 0
+      });
+    }
+  }
+
+  function frame(t) {
+    const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016);
+    last = t;
+    const r = canvas.getBoundingClientRect();
+    ctx.clearRect(0, 0, r.width, r.height);
+
+    pieces = pieces.filter(p => {
+      p.life += dt;
+      p.vy += r.height * 0.9 * dt;          // gravity, scaled to the stage
+      p.vx *= 0.995;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.tilt += p.spin;
+
+      const fade = Math.max(0, 1 - (p.life - 2.2) / 1.6);
+      if (p.y > r.height + 40 || fade <= 0) return false;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.tilt);
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = p.color;
+      // Squashing the height as it spins reads as a flat flake turning over.
+      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * Math.abs(Math.cos(p.tilt)) * 0.8 + p.size * 0.2);
+      ctx.restore();
+      return true;
+    });
+
+    if (pieces.length) {
+      raf = requestAnimationFrame(frame);
+    } else {
+      raf = null;
+      ctx.clearRect(0, 0, r.width, r.height);
+    }
+  }
+
+  function stop() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = null;
+    pieces = [];
+    last = 0;
+    if (ctx) {
+      const r = canvas.getBoundingClientRect();
+      ctx.clearRect(0, 0, r.width, r.height);
+    }
+  }
+
+  function fire() {
+    if (!ctx) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    stop();
+    const r = fit();
+    const w = r.width;
+    burst(w * 0.04, r.height * 1.02, -Math.PI / 2.6, w * 1.05);
+    burst(w * 0.96, r.height * 1.02, -Math.PI + Math.PI / 2.6, w * 1.05);
+    raf = requestAnimationFrame(frame);
+  }
+
+  return { fire: fire, stop: stop };
+})();
+
 const next = () => go(cur + 1);
 const prev = () => go(cur - 1);
 

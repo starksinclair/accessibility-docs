@@ -229,7 +229,16 @@ function checkImagesHaveAltText(
   return issues;
 }
 
-/** A007 — Figures need a source image for accessible PDF export (PDF1). */
+/**
+ * A007 — the figure's image data has to live inside the document (PDF1).
+ *
+ * `src` is the image's address within the file: the part path for a PPTX
+ * picture, the figure's own pointer for a PDF. The reader leaves it empty
+ * only when there is genuinely nothing to point at — a picture linked with
+ * TargetMode="External" instead of embedded, a blip with no r:embed, or a
+ * relationship id that resolves to nothing. All three look identical to the
+ * author on their own machine and produce an empty frame everywhere else.
+ */
 function checkFiguresHaveSource(
   document: DocumentModel
 ): AccessibilityIssue[] {
@@ -243,8 +252,8 @@ function checkFiguresHaveSource(
 
     if (node.src.trim().length === 0) {
       issues.push(
-        issue("A007", "Image is missing a source file.", {
-          help: "Re-insert the image so it has a usable source for PDF export.",
+        issue("A007", "This picture's image file is not stored in the document.", {
+          help: "It is linked to a file somewhere else, or that file is gone. Insert the picture again from your computer so it travels with the document, then describe it.",
           nodeIndex,
           node,
         })
