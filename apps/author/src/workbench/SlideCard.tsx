@@ -20,6 +20,7 @@ import type {
   OutlineSection,
   TableNode,
 } from "@accessibility-docs/core";
+import { AltTextSuggest } from "./AltTextSuggest";
 import { BboxHighlight, PPTX_SLIDE_SIZE } from "./BboxHighlight";
 import { InlineEdit } from "./InlineEdit";
 import { PdfPageCanvas } from "./PdfPageCanvas";
@@ -64,6 +65,18 @@ export function SlideCard({
   const slideSourceRef = section.sourceRef;
   const canEditSlideTitle = format === "pptx" && typeof slideSourceRef === "string";
   const showPptxStage = format === "pptx" && highlightBbox !== undefined;
+
+  // The slide's own words, sent with a suggestion so the description talks
+  // about the same topic the slide does.
+  const nearbyText = section.nodes
+    .map((entry) =>
+      entry.node.type === "paragraph" || entry.node.type === "heading"
+        ? entry.node.text
+        : ""
+    )
+    .filter((text) => text.length > 0)
+    .join(" ")
+    .slice(0, 600);
 
   return (
     <section
@@ -161,10 +174,15 @@ export function SlideCard({
             <SlideNode
               key={entry.nodeIndex}
               entry={entry}
+              format={format}
               media={media}
               mediaStatus={mediaStatus}
               highlighted={entry.nodeIndex === highlightedNodeIndex}
               showPageHint={isPage}
+              pdfDocument={pdfDocument}
+              {...(section.title ? { slideTitle: section.title } : {})}
+              {...(nearbyText ? { nearbyText } : {})}
+              page={section.page}
               onApply={onApply}
             />
           ))}
@@ -201,20 +219,32 @@ function tableHeadingsNote(node: TableNode): string {
 
 interface SlideNodeProps {
   entry: OutlineNode;
+  format: DocumentFormat;
   media: MediaMap;
   mediaStatus: MediaStatus;
   highlighted: boolean;
   /** PDF figures have no image file; the page raster above is the preview. */
   showPageHint: boolean;
+  /** For a PDF, the document a figure's crop is taken from (FR-10.2). */
+  pdfDocument?: PdfJsDocument | null;
+  /** This slide or page, as context for a suggestion. */
+  slideTitle?: string;
+  nearbyText?: string;
+  page: number;
   onApply: (fix: DocumentFix) => Promise<ApplyResult>;
 }
 
 function SlideNode({
   entry,
+  format,
   media,
   mediaStatus,
   highlighted,
   showPageHint,
+  pdfDocument = null,
+  slideTitle,
+  nearbyText,
+  page,
   onApply,
 }: SlideNodeProps) {
   const { node } = entry;
@@ -275,6 +305,20 @@ function SlideNode({
                   ? "Look at the page preview above, then describe the figure."
                   : undefined
             }
+            /* Suggesting here, and not only from an open finding, is what
+               lets a description that already exists be improved. */
+            renderSuggest={(fill) => (
+              <AltTextSuggest
+                format={format}
+                {...(src ? { imageUrl: src } : {})}
+                pdfDocument={pdfDocument}
+                page={page}
+                {...(node.location?.bbox ? { bbox: node.location.bbox } : {})}
+                {...(slideTitle ? { slideTitle } : {})}
+                {...(nearbyText ? { nearbyText } : {})}
+                onSuggestion={fill}
+              />
+            )}
             onSave={(description) =>
               onApply({
                 kind: "alt-text",

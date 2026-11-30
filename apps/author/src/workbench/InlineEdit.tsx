@@ -3,7 +3,7 @@
  * faculty member can improve a title or alt description without waiting for
  * an accessibility finding to open the fix panel.
  */
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import type { ApplyResult } from "./useWorkbenchFiles";
 
 interface InlineEditProps {
@@ -15,6 +15,12 @@ interface InlineEditProps {
   note?: string;
   /** Disable when the writer has nowhere to put the value. */
   disabled?: boolean;
+  /**
+   * Extra controls under the field — "Suggest with AI" for an alt description.
+   * Given a setter so a suggestion lands in the draft the user then edits and
+   * saves deliberately (FR-9.6): nothing here writes to the file.
+   */
+  renderSuggest?: (fill: (next: string) => void) => ReactNode;
   onSave: (next: string) => Promise<ApplyResult | void>;
 }
 
@@ -26,6 +32,7 @@ export function InlineEdit({
   rows = 3,
   note,
   disabled = false,
+  renderSuggest,
   onSave,
 }: InlineEditProps) {
   const fieldId = useId();
@@ -86,6 +93,10 @@ export function InlineEdit({
         />
       )}
       {note ? <p className="inline-edit-note">{note}</p> : null}
+      {renderSuggest?.((next) => {
+        setDraft(next);
+        setProblem(null);
+      })}
       {problem ? <p className="fix-problem">{problem}</p> : null}
       <div className="inline-edit-actions">
         <button

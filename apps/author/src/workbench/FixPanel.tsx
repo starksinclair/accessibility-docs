@@ -13,6 +13,7 @@ import type {
   DocumentModel,
   OutlineSection,
 } from "@accessibility-docs/core";
+import { AltTextSuggest } from "./AltTextSuggest";
 import type { ApplyResult } from "./useWorkbenchFiles";
 import {
   requestSuggestion,
@@ -20,6 +21,7 @@ import {
   type Suggestion,
 } from "./suggestClient";
 import type { DocumentFix, DocumentFormat, MediaMap } from "./types";
+import type { PdfJsDocument } from "./usePdfDocument";
 
 interface FixPanelProps {
   issue: AccessibilityIssue;
@@ -32,6 +34,8 @@ interface FixPanelProps {
   /** Which writer this file's fixes go to, and so what can be offered. */
   format: DocumentFormat;
   media: MediaMap;
+  /** The open PDF, so a figure can be cropped out of its page for FR-10.2. */
+  pdfDocument?: PdfJsDocument | null;
   onApply: (fix: DocumentFix) => Promise<ApplyResult>;
   onSkip: () => void;
 }
@@ -145,6 +149,7 @@ function AltTextFix({
   section,
   format,
   media,
+  pdfDocument,
   onApply,
   onSkip,
 }: FixPanelProps) {
@@ -155,21 +160,11 @@ function AltTextFix({
   const imageUrl = figure ? media[figure.src] : undefined;
 
   const [description, setDescription] = useState(figure?.altDescription ?? "");
-  const [teachingGoal, setTeachingGoal] = useState("");
-  const [assessmentMode, setAssessmentMode] = useState(false);
-  const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const { busy, problem, setProblem, run } = useApplyState();
 
   useEffect(() => {
     setDescription(figure?.altDescription ?? "");
-    setSuggestion(null);
   }, [figure?.altDescription, issue.nodeIndex]);
-
-  // FR-10.2 — a suggestion sends the picture, so it can only be offered when
-  // there is a picture to send. A PPTX picture is a file in the package; a PDF
-  // figure is a marked region of a page's content stream.
-  const canSuggest = format === "pptx";
-  const where = format === "pdf" ? "page" : "slide";
 
   const nearbyText = (section?.nodes ?? [])
     .map((entry) =>
@@ -180,34 +175,6 @@ function AltTextFix({
     .filter((text) => text.length > 0)
     .join(" ")
     .slice(0, 600);
-
-  const suggestWithAi = () =>
-    run(async () => {
-      if (!imageUrl) {
-        setProblem(
-          "The image itself is still loading, so it cannot be sent yet."
-        );
-        return;
-      }
-
-      const result = await requestSuggestion({
-        kind: "alt-text",
-        imageUrl,
-        slideTitle: section?.title,
-        nearbyText,
-        teachingGoal,
-        assessmentMode,
-      });
-
-      setSuggestion(result);
-      if (result.kind === "alt-text") {
-        setDescription(
-          result.decorative
-            ? "Decorative: this image carries no information."
-            : result.altDescription
-        );
-      }
-    });
 
   return (
     <div className="fix-panel">
@@ -227,54 +194,21 @@ function AltTextFix({
         placeholder="What does this image tell a student who cannot see it?"
       />
 
-      {canSuggest ? (
-        <>
-          <label className="fix-label" htmlFor={`${fieldId}-goal`}>
-            What is this {where} teaching?{" "}
-            <span className="fix-optional">Optional</span>
-          </label>
-          <input
-            id={`${fieldId}-goal`}
-            className="fix-input"
-            type="text"
-            value={teachingGoal}
-            onChange={(event) => setTeachingGoal(event.target.value)}
-            placeholder="Sent with the suggestion request to keep it on topic"
-          />
-        </>
-      ) : (
-        /* FR-10.2 sends the image itself, and a PDF figure is a region of a
-           page rather than a file that can be lifted out. Describing it is
-           still a one-field fix; it is just yours to write. */
-        <p className="fix-note">
-          There is no image file to send for a suggestion: in a PDF this figure
-          is part of the page. Look at page {issue.location?.page ?? "?"} and
-          describe what it shows.
-        </p>
-      )}
+      {/* Both formats can be suggested for: a PDF figure is cropped out of
+          the page raster rather than lifted from the package. */}
+      <AltTextSuggest
+        format={format}
+        {...(imageUrl ? { imageUrl } : {})}
+        pdfDocument={pdfDocument}
+        {...(issue.location?.page !== undefined
+          ? { page: issue.location.page }
+          : {})}
+        {...(issue.location?.bbox ? { bbox: issue.location.bbox } : {})}
+        {...(section?.title ? { slideTitle: section.title } : {})}
+        {...(nearbyText ? { nearbyText } : {})}
+        onSuggestion={setDescription}
+      />
 
-      {canSuggest ? (
-        <div className="fix-check">
-          <input
-            id={`${fieldId}-assess`}
-            type="checkbox"
-            checked={assessmentMode}
-            onChange={(event) => setAssessmentMode(event.target.checked)}
-          />
-          <label htmlFor={`${fieldId}-assess`}>
-            This image is part of a quiz or exam
-          </label>
-        </div>
-      ) : null}
-
-      {assessmentMode ? (
-        <p className="fix-note">
-          The suggestion will avoid giving the answer away. Read it before
-          applying — only you know what the question is testing.
-        </p>
-      ) : null}
-
-      <AiNotice suggestion={suggestion} />
       {problem ? <p className="fix-problem">{problem}</p> : null}
 
       <div className="fix-actions">
@@ -301,16 +235,6 @@ function AltTextFix({
         >
           Apply
         </button>
-        {canSuggest ? (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            disabled={busy}
-            onClick={suggestWithAi}
-          >
-            {busy ? "Working…" : "Suggest with AI"}
-          </button>
-        ) : null}
         <button type="button" className="btn btn-ghost btn-sm" onClick={onSkip}>
           Skip
         </button>

@@ -339,6 +339,7 @@ export function DocumentView({
                 fileName={name}
                 format={format}
                 media={media}
+                pdfDocument={pdfDocument}
                 onApply={applyFix}
                 onSkip={() => onSetStatus(row.index, "skipped")}
               />
