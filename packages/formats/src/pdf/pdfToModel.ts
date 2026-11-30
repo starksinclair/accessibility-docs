@@ -19,6 +19,8 @@ import type {
   FigureNode,
   NodeLocation,
   TableCell,
+  TableContinuation,
+  TableNode,
   TableRow,
 } from "@accessibility-docs/core";
 import { defaultTextFormatting } from "@accessibility-docs/core";
@@ -86,6 +88,8 @@ export async function pdfToModel(
 
     let tagged = false;
     let hasText = false;
+    /** Table fragments seen so far, for continuation detection (FR-4.7e). */
+    const tableSightings: TableSighting[] = [];
 
     for (let page = 1; page <= pdf.numPages; page++) {
       const pageProxy = await pdf.getPage(page);
@@ -111,7 +115,12 @@ export async function pdfToModel(
       }
       tagged = true;
 
-      const reader = new PageStructureReader(page, text.byMcid, text.bboxByMcid);
+      const reader = new PageStructureReader(
+        page,
+        text.byMcid,
+        text.bboxByMcid,
+        tableSightings
+      );
       const pageNodes = reader.read(structTree);
 
       // The first heading on a page is that page's own title, which is what
@@ -327,6 +336,18 @@ function mcidOf(id: string | undefined): number {
  * `Sect` is walked through rather than represented: it carries no finding of
  * its own, and inventing a node for it would pad the model that A009 counts.
  */
+/**
+ * One table fragment the reader has already passed, kept so a later page can
+ * recognise its own rows as the continuation of this one (FR-4.7e).
+ */
+interface TableSighting {
+  page: number;
+  columns: number;
+  hasHeader: boolean;
+  /** `/ID`s of this fragment's header cells, in column order. */
+  headerIds: string[];
+}
+
 class PageStructureReader {
   private readonly nodes: DocumentNode[] = [];
   private figureIndex = 0;
@@ -335,7 +356,9 @@ class PageStructureReader {
   constructor(
     private readonly page: number,
     private readonly text: Map<number, string>,
-    private readonly bboxByMcid: Map<number, PdfBBox>
+    private readonly bboxByMcid: Map<number, PdfBBox>,
+    /** Shared across pages: a table's header row may be on an earlier one. */
+    private readonly sightings: TableSighting[]
   ) {}
 
   read(root: StructNode): DocumentNode[] {
@@ -452,9 +475,19 @@ class PageStructureReader {
    * FR-4.7 — `TH` cells are headers, `TD` cells are not, which is the
    * distinction A011 and A012 are about.
    */
+  /**
+   * FR-4.7d — one page's share of a table.
+   *
+   * pdf.js answers per page, and a table laid out across pages appears on
+   * each of them *in full*: the rows that belong to other pages are there as
+   * cells with no content. Keeping them would show blank rows in the viewer
+   * and feed A012 a ragged table, so only the rows with content on this page
+   * are kept — and a dropped header row is exactly what says "this is the
+   * continuation of a table that starts earlier" (FR-4.7e).
+   */
   private pushTable(node: StructNode): void {
     this.tableIndex += 1;
-    const rows: TableRow[] = [];
+    const all: { cells: TableCell[]; onThisPage: boolean }[] = [];
 
     const collectRows = (current: StructNode): void => {
       for (const child of current.children ?? []) {
@@ -462,7 +495,8 @@ class PageStructureReader {
           continue;
         }
         if (child.role === "TR") {
-          rows.push({ cells: this.readCells(child) });
+          const cells = this.readCells(child);
+          all.push({ cells, onThisPage: this.hasContentHere(child) });
           continue;
         }
         // THead, TBody and TFoot group rows rather than being rows.
@@ -472,17 +506,103 @@ class PageStructureReader {
 
     collectRows(node);
 
-    this.nodes.push({
+    const rows: TableRow[] = all
+      .filter((row) => row.onThisPage)
+      .map((row) => ({ cells: row.cells }));
+
+    const headerOffPage = all.some(
+      (row) => !row.onThisPage && row.cells.some((cell) => cell.header)
+    );
+    const headerHere = rows.some((row) =>
+      row.cells.some((cell) => cell.header)
+    );
+    const columns = columnsOf(rows[0]?.cells ?? []);
+
+    const table: TableNode = {
       type: "table",
       rows,
       location: this.locationOf(node),
       // FR-5.9 — the writer finds this table again by the same address.
-      sourceRef: tableSourceRef(
-        this.page,
-        mcidsOf(node)[0],
-        this.tableIndex
-      ),
+      sourceRef: tableSourceRef(this.page, mcidsOf(node)[0], this.tableIndex),
+    };
+
+    const continuation = this.continuationFor({
+      columns,
+      headerOffPage,
+      headerHere,
     });
+    if (continuation) {
+      table.continuation = continuation;
+    }
+
+    this.sightings.push({
+      page: this.page,
+      columns,
+      hasHeader: headerHere,
+      // A fragment whose header row sits on another page still reports that
+      // row's ids, which is what the writer needs to point at it (FR-5.12).
+      headerIds: all
+        .flatMap((row) => row.cells)
+        .filter((cell) => cell.header && cell.id)
+        .map((cell) => cell.id as string),
+    });
+
+    this.nodes.push(table);
+  }
+
+  /**
+   * FR-4.7e — whether this fragment continues a table that starts earlier.
+   *
+   * Two cases, and they are not the same finding. When the header row is in
+   * this same tagged table but laid out on an earlier page, the heading
+   * relationship already holds: nothing is wrong. When the fragment is its
+   * own table with no header anywhere, a reader on this page hears bare
+   * values, and the earlier table with the same shape is where its headings
+   * live.
+   */
+  private continuationFor(fragment: {
+    columns: number;
+    headerOffPage: boolean;
+    headerHere: boolean;
+  }): TableContinuation | undefined {
+    if (fragment.columns === 0) {
+      return undefined;
+    }
+
+    const earlier = [...this.sightings]
+      .reverse()
+      .find(
+        (sighting) =>
+          sighting.page < this.page &&
+          sighting.columns === fragment.columns &&
+          sighting.hasHeader
+      );
+
+    if (fragment.headerOffPage) {
+      return {
+        // The earlier fragment names the page; without one, the page before
+        // this is the only honest answer, and `sameTable` is what matters.
+        startsOnPage: earlier?.page ?? Math.max(1, this.page - 1),
+        sameTable: true,
+      };
+    }
+
+    // A header row of its own means this is a table in its own right.
+    if (fragment.headerHere || !earlier) {
+      return undefined;
+    }
+
+    return { startsOnPage: earlier.page, sameTable: false };
+  }
+
+  /** True when any cell of this row carries marked content on this page. */
+  private hasContentHere(row: StructNode): boolean {
+    for (const child of row.children ?? []) {
+      if (isStructNode(child) && mcidsOf(child).length > 0) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private readCells(row: StructNode): TableCell[] {
@@ -496,12 +616,24 @@ class PageStructureReader {
         continue;
       }
 
-      cells.push({
+      const cell: TableCell = {
         text: this.textOf(child),
         header: child.role === "TH",
         colspan: spanOf(child.colSpan),
         rowspan: spanOf(child.rowSpan),
-      });
+      };
+
+      // A header cell's `/ID` is what other cells point at; a data cell's
+      // `/Headers` is what it points at. Both are how a table keeps its
+      // headings across a page break (FR-5.12).
+      if (child.structId) {
+        cell.id = child.structId;
+      }
+      if (child.headers && child.headers.length > 0) {
+        cell.headers = [...child.headers];
+      }
+
+      cells.push(cell);
     }
 
     return cells;
@@ -565,6 +697,11 @@ class PageStructureReader {
       ? `pdf:page#${this.page}`
       : `pdf:page#${this.page}&mcid=${mcid}`;
   }
+}
+
+/** Columns a row covers, counting a spanned cell once per column. */
+function columnsOf(cells: TableCell[]): number {
+  return cells.reduce((sum, cell) => sum + Math.max(1, cell.colspan), 0);
 }
 
 function spanOf(value: unknown): number {

@@ -274,6 +274,174 @@ function handout({ alt, header }) {
   ];
 }
 
+
+/**
+ * A table that starts on page 1 with a header row and continues on page 2
+ * with data rows only — the case FR-4.7e and FR-5.12 are about.
+ *
+ * `mode` decides how it is tagged, and the two are not the same finding:
+ *   "spanning"   one /Table element whose rows sit on both pages. The header
+ *                row still governs the later rows, so nothing is wrong.
+ *   "detached"   a /Table per page, so page 2 has no headings at all.
+ *   "no-ids"     detached, and the header cells have no /ID, so the writer
+ *                has to mint one before anything can point at it.
+ */
+async function buildSplitTable(mode) {
+  const doc = await PDFDocument.create();
+  doc.setTitle("Grade weights");
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const ctx = doc.context;
+  const pages = [doc.addPage([612, 792]), doc.addPage([612, 792])];
+
+  const parts = [
+    {
+      page: 0,
+      header: true,
+      rows: [
+        ["Assessment", "Weight"],
+        ["Quizzes", "20%"],
+      ],
+    },
+    {
+      page: 1,
+      header: false,
+      rows: [
+        ["Midterm", "30%"],
+        ["Final", "50%"],
+      ],
+    },
+  ];
+
+  const nextMcid = [0, 0];
+  const byMcid = [[], []];
+  const structTreeRef = ctx.nextRef();
+  const documentRef = ctx.nextRef();
+  const parentTreeRef = ctx.nextRef();
+
+  const draw = (pageIndex, tag, text, y) => {
+    const page = pages[pageIndex];
+    const id = nextMcid[pageIndex]++;
+    page.pushOperators(
+      PDFOperator.of(Ops.BeginMarkedContentSequence, [
+        PDFName.of(tag),
+        `<</MCID ${id}>>`,
+      ])
+    );
+    page.drawText(text, { x: 72, y, size: 12, font });
+    page.pushOperators(PDFOperator.of(Ops.EndMarkedContent));
+    return id;
+  };
+
+  const tableRefs = [];
+
+  const makeTable = (included) => {
+    const tableRef = ctx.nextRef();
+    const rowRefs = [];
+
+    for (const part of included) {
+      let y = 700;
+      for (const [index, row] of part.rows.entries()) {
+        const isHeaderRow = part.header && index === 0;
+        const rowRef = ctx.nextRef();
+
+        const cellRefs = row.map((text, column) => {
+          const cellRef = ctx.nextRef();
+          const mcid = draw(part.page, isHeaderRow ? "TH" : "TD", text, y);
+          const dict = {
+            Type: PDFName.of("StructElem"),
+            S: PDFName.of(isHeaderRow ? "TH" : "TD"),
+            P: rowRef,
+            Pg: pages[part.page].ref,
+            K: PDFNumber.of(mcid),
+          };
+          if (isHeaderRow) {
+            dict.A = ctx.obj({
+              O: PDFName.of("Table"),
+              Scope: PDFName.of("Column"),
+            });
+            if (mode !== "no-ids") {
+              dict.ID = PDFString.of(`hdr-${column}`);
+            }
+          }
+          ctx.assign(cellRef, ctx.obj(dict));
+          byMcid[part.page][mcid] = cellRef;
+          return cellRef;
+        });
+
+        y -= 24;
+        ctx.assign(
+          rowRef,
+          ctx.obj({
+            Type: PDFName.of("StructElem"),
+            S: PDFName.of("TR"),
+            P: tableRef,
+            Pg: pages[part.page].ref,
+            K: cellRefs,
+          })
+        );
+        rowRefs.push(rowRef);
+      }
+    }
+
+    ctx.assign(
+      tableRef,
+      ctx.obj({
+        Type: PDFName.of("StructElem"),
+        S: PDFName.of("Table"),
+        P: documentRef,
+        K: rowRefs,
+      })
+    );
+    tableRefs.push(tableRef);
+  };
+
+  if (mode === "spanning") {
+    makeTable(parts);
+  } else {
+    makeTable([parts[0]]);
+    makeTable([parts[1]]);
+  }
+
+  ctx.assign(
+    documentRef,
+    ctx.obj({
+      Type: PDFName.of("StructElem"),
+      S: PDFName.of("Document"),
+      P: structTreeRef,
+      K: tableRefs,
+    })
+  );
+  ctx.assign(
+    parentTreeRef,
+    ctx.obj({
+      Nums: [PDFNumber.of(0), byMcid[0], PDFNumber.of(1), byMcid[1]],
+    })
+  );
+  ctx.assign(
+    structTreeRef,
+    ctx.obj({
+      Type: PDFName.of("StructTreeRoot"),
+      K: [documentRef],
+      ParentTree: parentTreeRef,
+      ParentTreeNextKey: PDFNumber.of(2),
+    })
+  );
+
+  pages[0].node.set(PDFName.of("StructParents"), PDFNumber.of(0));
+  pages[1].node.set(PDFName.of("StructParents"), PDFNumber.of(1));
+
+  const catalog = doc.catalog;
+  catalog.set(PDFName.of("StructTreeRoot"), structTreeRef);
+  catalog.set(PDFName.of("MarkInfo"), ctx.obj({ Marked: true }));
+  catalog.set(PDFName.of("Lang"), PDFString.of("en-US"));
+  catalog.set(
+    PDFName.of("ViewerPreferences"),
+    ctx.obj({ DisplayDocTitle: true })
+  );
+
+  return doc.save();
+}
+
 const FILES = [
   {
     path: "pass/tagged-handout.pdf",
@@ -374,11 +542,29 @@ const FILES = [
       ],
     },
   },
+  {
+    // FR-4.7e — correctly tagged: one table, laid out across two pages. The
+    // header row governs page 2's rows, so this must report nothing.
+    path: "A011/pass/table-spanning-pages.pdf",
+    split: "spanning",
+  },
+  {
+    // FR-5.12 — a table per page, so page 2 has no headings at all.
+    path: "A011/fail/table-continued-on-next-page.pdf",
+    split: "detached",
+  },
+  {
+    // The same, with no /ID on the header cells: the writer has to mint one
+    // before any cell can point at it.
+    path: "A011/fail/table-continued-without-header-ids.pdf",
+    split: "no-ids",
+  },
 ];
 
-for (const { path, options } of FILES) {
+for (const { path, options, split } of FILES) {
   const target = join(FIXTURES, path);
   await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, await buildPdf(options));
+  const bytes = split ? await buildSplitTable(split) : await buildPdf(options);
+  await writeFile(target, bytes);
   console.log(`wrote ${path}`);
 }

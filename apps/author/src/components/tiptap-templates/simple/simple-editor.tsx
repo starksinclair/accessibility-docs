@@ -906,7 +906,7 @@ export function SimpleEditor() {
         </div>
       </header>
 
-      <div className="author-main">
+      <main className="author-main" id="author-main">
     <div className="simple-editor-wrapper">
       <EditorContext.Provider value={{ editor }}>
         <Toolbar
@@ -959,7 +959,7 @@ export function SimpleEditor() {
       </EditorContext.Provider>
     </div>
         <ReportPanel report={report} saveBlocked={saveBlocked} />
-      </div>
+      </main>
     </div>
   )
 }

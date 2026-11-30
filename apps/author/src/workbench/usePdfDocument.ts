@@ -66,8 +66,7 @@ export function usePdfDocument(bytes: Uint8Array | null): PdfDocumentState {
     }
 
     let cancelled = false;
-    let destroyTask: (() => Promise<void>) | undefined;
-    let destroyDoc: (() => Promise<void>) | undefined;
+    let close: (() => Promise<void>) | undefined;
 
     setState({ status: "loading" });
 
@@ -83,15 +82,30 @@ export function usePdfDocument(bytes: Uint8Array | null): PdfDocumentState {
           enableXfa: false,
           verbosity: 0,
         });
-        destroyTask = () => task.destroy();
+        // Prefer destroying the document proxy once loaded; destroying both
+        // the task and the document races and can throw on close.
+        close = async () => {
+          try {
+            await task.destroy();
+          } catch {
+            // Already torn down while leaving the viewer.
+          }
+        };
 
         const document = await task.promise;
-        destroyDoc = () => document.destroy();
 
         if (cancelled) {
-          await document.destroy();
+          await task.destroy();
           return;
         }
+
+        close = async () => {
+          try {
+            await document.destroy();
+          } catch {
+            // Already torn down while leaving the viewer.
+          }
+        };
 
         setState({ status: "ready", document });
       } catch {
@@ -106,8 +120,7 @@ export function usePdfDocument(bytes: Uint8Array | null): PdfDocumentState {
 
     return () => {
       cancelled = true;
-      void destroyDoc?.();
-      void destroyTask?.();
+      void close?.();
     };
   }, [bytes]);
 

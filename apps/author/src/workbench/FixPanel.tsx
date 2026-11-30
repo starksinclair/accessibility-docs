@@ -430,9 +430,82 @@ function SlideTitleFix({
   );
 }
 
-/** A011 — one click, no model needed (FR-9.5). */
-function TableHeaderFix({ issue, onApply, onSkip }: FixPanelProps) {
+/**
+ * A011 — the table's headings (FR-9.5, FR-5.12).
+ *
+ * Two different fixes hide behind one finding. Usually the first row *is* the
+ * header and marking it is one click. But a long table laid out across pages
+ * is often exported as a separate table per page, and then the fragment's
+ * first row is data: marking it would lose a row and announce every value
+ * below it under the wrong heading. When the reader has spotted that, the
+ * offered fix is to point these cells at the header row where it actually is.
+ */
+function TableHeaderFix({ issue, model, format, onApply, onSkip }: FixPanelProps) {
   const { busy, problem, run } = useApplyState();
+
+  const node =
+    issue.nodeIndex === undefined ? undefined : model.nodes[issue.nodeIndex];
+  const continuation =
+    node?.type === "table" && format === "pdf"
+      ? node.continuation
+      : undefined;
+  // `sameTable` continuations are not findings at all, so one never reaches
+  // this panel; the guard is here so a stale report cannot offer the wrong fix.
+  const continued =
+    continuation && !continuation.sameTable ? continuation : undefined;
+
+  if (continued) {
+    return (
+      <div className="fix-panel">
+        <p className="fix-note">
+          This looks like the rest of the table that starts on page{" "}
+          {continued.startsOnPage}: it has the same columns and no headings of
+          its own. Its cells can be pointed at that table's header row, so a
+          screen reader still says which column each value is in. The rows
+          here stay as they are.
+        </p>
+        {problem ? <p className="fix-problem">{problem}</p> : null}
+        <div className="fix-actions">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={busy}
+            onClick={() =>
+              run(() =>
+                onApply({
+                  kind: "table-headers-from",
+                  sourceRef: issue.sourceRef ?? "",
+                  fromPage: continued.startsOnPage,
+                })
+              )
+            }
+          >
+            Use the headings from page {continued.startsOnPage}
+          </button>
+          {/* The detection is a judgement about two tables that look alike,
+              so the other reading stays available in one click. */}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={busy}
+            onClick={() =>
+              run(() =>
+                onApply({
+                  kind: "table-header",
+                  sourceRef: issue.sourceRef ?? "",
+                })
+              )
+            }
+          >
+            No — its first row is its header
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onSkip}>
+            Skip
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fix-panel">

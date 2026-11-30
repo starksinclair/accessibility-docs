@@ -18,6 +18,7 @@ import type {
   NodeLocation,
   OutlineNode,
   OutlineSection,
+  TableNode,
 } from "@accessibility-docs/core";
 import { BboxHighlight, PPTX_SLIDE_SIZE } from "./BboxHighlight";
 import { InlineEdit } from "./InlineEdit";
@@ -69,13 +70,18 @@ export function SlideCard({
       id={`slide-${section.page}`}
       className="slide-card"
       tabIndex={-1}
-      aria-labelledby={`slide-${section.page}-title`}
+      /* Both the number and the title name the card: a file whose pages have
+         no headings would otherwise give every card the same name, which
+         leaves a screen reader user with a list of identical regions. */
+      aria-labelledby={`slide-${section.page}-number slide-${section.page}-title`}
     >
       <div className="slide-card-head">
-        <p className="slide-card-number">
+        <p className="slide-card-number" id={`slide-${section.page}-number`}>
           {isPage ? "Page" : "Slide"} {section.page}
         </p>
-        <h3 id={`slide-${section.page}-title`} className="slide-card-title">
+        {/* One level under the viewer's h1, alongside the issue pane's
+            heading: a slide or page is a section of the open file. */}
+        <h2 id={`slide-${section.page}-title`} className="slide-card-title">
           {section.title && section.title.trim().length > 0 ? (
             section.title
           ) : (
@@ -87,7 +93,7 @@ export function SlideCard({
                 : "Title placeholder is empty"}
             </span>
           )}
-        </h3>
+        </h2>
         <p className="slide-card-counts">
           {section.issues.length === 0
             ? "No findings"
@@ -166,6 +172,31 @@ export function SlideCard({
       )}
     </section>
   );
+}
+
+/** What this table says about its own headings, for the caption. */
+function tableHeadingsNote(node: TableNode): string {
+  if (node.rows.some((row) => row.cells.some((cell) => cell.header))) {
+    return "Table with a header row";
+  }
+
+  const associated =
+    node.rows.length > 0 &&
+    node.rows.every((row) =>
+      row.cells.every((cell) => (cell.headers?.length ?? 0) > 0)
+    );
+
+  if (associated) {
+    return node.continuation
+      ? `Table continued from page ${node.continuation.startsOnPage}, with its headings`
+      : "Table whose cells name their own headings";
+  }
+
+  if (node.continuation?.sameTable) {
+    return `Table continued from page ${node.continuation.startsOnPage}`;
+  }
+
+  return "Table with no header cells";
 }
 
 interface SlideNodeProps {
@@ -262,9 +293,10 @@ function SlideNode({
       <div className={className} data-node={entry.nodeIndex}>
         <table className="slide-table">
           <caption>
-            {node.rows.some((row) => row.cells.some((cell) => cell.header))
-              ? "Table with a header row"
-              : "Table with no header cells"}
+            {/* A table can have its headings without a header row of its own:
+                a fragment of a longer table carries its cells' association
+                with the header row on an earlier page (FR-5.12). */}
+            {tableHeadingsNote(node)}
           </caption>
           <tbody>
             {node.rows.map((row, rowIndex) => (

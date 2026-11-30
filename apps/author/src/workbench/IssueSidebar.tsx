@@ -118,6 +118,8 @@ export function IssueSidebar({
   if (documentRows.length > 0) {
     groups.push({ key: "document", label: "Whole file", rows: documentRows });
   }
+  const unit = outline.sections[0]?.role === "page" ? "page" : "slide";
+
   for (const section of outline.sections) {
     const sectionRows = rows.filter((row) => row.page === section.page);
     if (sectionRows.length > 0) {
@@ -188,7 +190,7 @@ export function IssueSidebar({
                               scrollToSlide(row.page as number, { focus: true })
                             }
                           >
-                            Go to slide {row.page}
+                            Go to {unit} {row.page}
                           </button>
                         ) : null}
                         {state === "skipped" ? (

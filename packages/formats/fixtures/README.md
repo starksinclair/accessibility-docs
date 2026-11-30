@@ -56,6 +56,9 @@ node packages/formats/fixtures/generate-pdf.mjs
 | `A001`, `A004`, `A011`, `A015` | One pair each: the same handout with its `/Title`, its figure's `/Alt`, its header row or its `/Lang` taken away. |
 | `A016/fail/untagged.pdf` | The same content with no structure tree and no `/MarkInfo`. Everything else is in order, so A016 is the only finding. |
 | `A017/fail/scanned-pages.pdf` | A tagged page whose only content is a figure: structure, but no text a screen reader can read. |
+| `A011/pass/table-spanning-pages.pdf` | One tagged table laid out over two pages. The header row governs page 2's rows, so this must report nothing — and the reader must drop the blank rows each page carries for the other page (FR-4.7d). |
+| `A011/fail/table-continued-on-next-page.pdf` | The same content tagged as a table per page, so page 2 has no headings at all (FR-4.7e). Its header cells have `/ID`s for the writer to point at. |
+| `A011/fail/table-continued-without-header-ids.pdf` | The same, with no `/ID` on the header cells, so the writer has to mint one and register it in the `/IDTree` (FR-5.12). |
 
 A016 and A017 have no `pass` half of their own: `pass/tagged-handout.pdf` is
 it, and the paired rules above already cover a tagged file that reports

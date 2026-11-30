@@ -20,6 +20,10 @@ export interface StructNode {
   bbox?: [number, number, number, number];
   colSpan?: number;
   rowSpan?: number;
+  /** A `TH` cell's own `/ID`, as pdf.js reports it. */
+  structId?: string;
+  /** A cell's `/Headers`: the ids of the header cells it belongs to. */
+  headers?: string[];
 }
 
 /** A marked-content leaf: a span of the page's content stream. */

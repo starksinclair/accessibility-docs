@@ -14,6 +14,7 @@ export type {
   ParagraphNode,
   SectionNode,
   TableCell,
+  TableContinuation,
   TableNode,
   TableRow,
   TextFormatting,

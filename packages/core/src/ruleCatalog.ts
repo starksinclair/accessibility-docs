@@ -173,7 +173,7 @@ export const RULES: Record<string, RuleMetadata> = {
     title: "PDF is untagged",
     fixable: "manual-only",
     manualFix:
-      "This PDF has no structure tree, so there is nothing to describe its headings, lists or tables. Re-export it from the original Word or PowerPoint file with accessibility tagging turned on. Tagging an existing PDF needs Acrobat Pro and is not something this tool can do.",
+      "This PDF has no structure tree, so assistive technology cannot tell headings, lists, tables or figures apart. The reliable fix is to re-export from the original Word or PowerPoint file with accessibility tagging turned on. Autotagging an existing PDF means inventing that whole tree (reading order, roles, and marked content) — Acrobat Pro can attempt it; this tool does not, because a wrong tree is worse than an honest untagged warning.",
     appliesTo: "pdf",
   },
   A017: {

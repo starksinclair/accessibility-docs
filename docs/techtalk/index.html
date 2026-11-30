@@ -1,0 +1,2410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building Accessibility into Digital Documents | Ball State TechTalk</title>
+<meta name="description" content="Ball State Computer Science TechTalk, 30 November 2026. Sinclair Nzenwata.">
+<style>
+/* ----------------------------------------------------------------------
+   Ball State University brand palette (2025 guidelines, pp. 61-62).
+   Cardinal and white are always present; the supporting colours are used
+   sparingly and only in combinations that clear WCAG AA.
+   ------------------------------------------------------------------- */
+:root{
+  --cardinal:#BA0C2F;        /* PMS 200C  6.60:1 on white            */
+  --cardinal-deep:#8E0923;   /* darkened for hover/!press states     */
+  --black:#000000;
+  --white:#FFFFFF;
+  --gray:#54585A;            /* PMS 425C  7.19:1 on white            */
+  --gold:#FDDE69;            /* background only, black type          */
+  --sky:#AEDBE9;             /* background only, black type          */
+  --leaf:#BAD57E;            /* background only, black type          */
+  --blue:#0079A7;            /* PMS 2185C 4.89:1 on white            */
+
+  --paper:#FBF9F8;
+  --rule:#D8D3D0;
+  --rule-soft:#ECE7E4;
+  --ink:#121212;
+  --shadow:0 .14em .9em rgba(18,18,18,.10), 0 .02em .12em rgba(18,18,18,.08);
+
+  /* IvyPresto Display and Acumin Pro are the licensed brand faces. Didot
+     and Avenir Next Condensed are the closest faces already on a Mac, so
+     the deck looks right on the presenting machine with no network. */
+  --display:"IvyPresto Display","Didot","Playfair Display",Georgia,"Times New Roman",serif;
+  --condensed:"Acumin Pro Extra Condensed","Avenir Next Condensed","HelveticaNeue-CondensedBold","Arial Narrow",system-ui,sans-serif;
+  --text:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:#1A1A1C;color:var(--ink);
+  font-family:var(--text);
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+
+/* The stage keeps a true 16:9 so the projector gets what I designed, but
+   everything inside is sized in container units rather than scaled with a
+   transform, so the text stays real text: selectable, zoomable, readable
+   by a screen reader. */
+#deck{
+  position:relative;
+  width:min(100vw, 177.78vh);
+  aspect-ratio:16/9;
+  background:var(--paper);
+  container-type:inline-size;
+  overflow:hidden;
+}
+
+.slide{
+  position:absolute;inset:0;
+  font-size:1.40cqw;
+  padding:3.7em 4.4em 3em;
+  display:flex;flex-direction:column;
+  background:var(--paper);
+  overflow:hidden;
+}
+.slide[hidden]{display:none}
+
+/* ---------------------------- chrome -------------------------------- */
+.eyebrow{
+  font-family:var(--condensed);font-weight:700;
+  text-transform:uppercase;letter-spacing:.16em;
+  font-size:.86em;color:var(--cardinal);
+  margin:0 0 .5em;
+}
+.slide h2{
+  font-family:var(--display);font-weight:600;
+  font-size:2.45em;line-height:1.06;letter-spacing:-.012em;
+  margin:0 0 .15em;color:var(--ink);max-width:21em;
+}
+.slide h2 em{font-style:normal;color:var(--cardinal)}
+.standfirst{
+  font-size:1.02em;line-height:1.42;color:var(--gray);
+  margin:.45em 0 0;max-width:40em;
+}
+.slide-body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding-top:1em}
+.footnote{
+  margin-top:auto;padding-top:1.1em;
+  font-size:.72em;color:var(--gray);line-height:1.4;
+}
+
+#railtop.on-dark{color:rgba(255,255,255,.88)}
+#railtop.on-dark .wordmark{color:var(--white)}
+#railtop{
+  position:absolute;top:0;left:0;right:0;height:3.1em;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 2.6em;font-size:1.55cqw;
+  color:var(--gray);pointer-events:none;z-index:5;
+}
+#railtop{font-size:1.40cqw}
+#railtop .wordmark{
+  font-family:var(--condensed);font-weight:700;
+  text-transform:uppercase;letter-spacing:.18em;font-size:.72em;
+  color:var(--cardinal);
+}
+#railtop .count{font-family:var(--mono);font-size:.68em;letter-spacing:.04em}
+#progress{
+  position:absolute;left:0;bottom:0;height:.32em;width:100%;
+  background:var(--rule-soft);z-index:6;
+}
+#progress i{display:block;height:100%;width:0;background:var(--cardinal);transition:width .28s ease}
+
+#nav{
+  position:absolute;right:1.6em;bottom:1.2em;z-index:7;
+  display:flex;gap:.5em;font-size:1.40cqw;
+}
+.navbtn{
+  font:inherit;font-size:1em;line-height:1;
+  width:2.3em;height:2.3em;border-radius:50%;
+  border:.09em solid var(--rule);background:var(--white);color:var(--gray);
+  cursor:pointer;display:grid;place-items:center;
+}
+.navbtn:hover{border-color:var(--cardinal);color:var(--cardinal)}
+.navbtn svg{width:1.1em;height:1.1em}
+
+/* dark / cardinal variants ------------------------------------------- */
+.slide.tight .slide-body{font-size:.90em}
+.slide.tight .footnote{padding-top:.7em}
+.slide.cardinal{background:var(--cardinal);color:var(--white)}
+.slide.cardinal h2{color:var(--white)}
+.slide.cardinal .eyebrow{color:rgba(255,255,255,.95)}
+.slide.cardinal .standfirst{color:rgba(255,255,255,.95)}
+.slide.ink .tag,.slide.cardinal .tag,
+.slide.ink .kv dt,.slide.cardinal .kv dt{color:var(--gold)}
+.slide.ink{background:#141416;color:var(--white)}
+.slide.ink h2{color:var(--white)}
+.slide.ink .standfirst{color:#B9B6B4}
+.slide.ink .eyebrow{color:#FF8FA3}
+
+/* ---------------------------- title --------------------------------- */
+.title-slide{justify-content:center;padding-left:5.6em}
+.title-rule{width:7em;height:.26em;background:var(--cardinal);margin:0 0 1.4em}
+.title-slide h1{
+  font-family:var(--display);font-weight:600;
+  font-size:4.3em;line-height:1.02;letter-spacing:-.018em;
+  margin:0;max-width:16em;
+}
+.title-slide h1 span{display:block;color:var(--cardinal)}
+.title-slide .sub{font-size:1.25em;color:var(--gray);margin:.8em 0 0;max-width:30em;line-height:1.4}
+.title-meta{margin-top:2.6em;display:flex;gap:3.4em;font-size:.92em}
+.title-meta div span{
+  display:block;font-family:var(--condensed);text-transform:uppercase;
+  letter-spacing:.14em;font-size:.76em;color:var(--cardinal);font-weight:700;margin-bottom:.25em;
+}
+.title-meta div b{font-weight:500}
+
+/* ---------------------------- cards --------------------------------- */
+.cards{display:grid;gap:.9em}
+.cards.c2{grid-template-columns:1fr 1fr}
+.cards.c3{grid-template-columns:repeat(3,1fr)}
+.cards.c4{grid-template-columns:repeat(4,1fr)}
+.card{
+  background:var(--white);border:.075em solid var(--rule-soft);
+  border-radius:.5em;padding:1.05em 1.15em;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;gap:.38em;
+}
+.card .ic{color:var(--cardinal)}
+.card h3{
+  font-family:var(--text);font-weight:700;font-size:1.02em;
+  margin:0;letter-spacing:-.005em;
+}
+.card p{margin:0;font-size:.86em;line-height:1.45;color:var(--gray)}
+.card .tag{
+  font-family:var(--condensed);text-transform:uppercase;letter-spacing:.13em;
+  font-size:.72em;font-weight:700;color:var(--cardinal);
+}
+.ic{width:1.9em;height:1.9em;display:block}
+.ic.sm{width:1.25em;height:1.25em}
+
+/* ------------------------- interactive ------------------------------ */
+.switch{
+  display:inline-flex;background:var(--white);border:.075em solid var(--rule);
+  border-radius:2em;padding:.22em;gap:.2em;margin-bottom:1em;
+  align-self:flex-start;max-width:100%;
+}
+.switch button{
+  font:inherit;font-size:.86em;font-weight:600;
+  border:0;background:transparent;color:var(--gray);
+  padding:.52em 1.15em;border-radius:2em;cursor:pointer;
+  display:inline-flex;align-items:center;gap:.45em;
+}
+.switch button[aria-pressed="true"],
+.switch button[aria-selected="true"]{background:var(--cardinal);color:var(--white)}
+.switch button:hover:not([aria-pressed="true"]):not([aria-selected="true"]){color:var(--cardinal)}
+
+.panes{position:relative}
+.pane[hidden]{display:none}
+
+/* a mock document page */
+.page{
+  background:var(--white);border:.075em solid var(--rule-soft);
+  border-radius:.4em;padding:1.5em 1.7em;box-shadow:var(--shadow);
+  font-size:.92em;line-height:1.5;
+}
+.page .fakeH{font-weight:700;font-size:1.5em;margin:0 0 .4em;font-family:var(--text)}
+.page .fakeH2{font-weight:700;font-size:1.12em;margin:1em 0 .3em}
+.page p{margin:0 0 .6em;color:#333}
+.page .imgbox{
+  height:4.6em;border:.075em dashed var(--rule);border-radius:.3em;
+  display:grid;place-items:center;color:var(--gray);font-size:.82em;margin:.6em 0;
+  background:repeating-linear-gradient(45deg,#F6F3F1 0 .6em,#FBF9F8 .6em 1.2em);
+}
+.page table{border-collapse:collapse;width:100%;font-size:.88em;margin-top:.4em}
+.page th,.page td{border:.07em solid var(--rule);padding:.4em .6em;text-align:left}
+.page thead th{background:#F2EEEC;font-weight:700}
+
+/* the "what a screen reader gets" readout */
+.readout{
+  background:#141416;color:#E8E6E4;border-radius:.4em;
+  padding:1.1em 1.3em;font-family:var(--mono);font-size:.82em;line-height:1.7;
+  box-shadow:var(--shadow);
+}
+.readout .sr{color:#9BE3FF}
+.readout .bad{color:#FF8FA3}
+.readout .ok{color:#B7E88A}
+.readout .dim{color:#949190}
+.readout b{color:var(--white);font-weight:600}
+
+.cellbtn{
+  font:inherit;font-size:1em;font-weight:700;color:var(--cardinal);
+  background:#F7F3F1;border:.07em solid var(--rule);border-radius:.2em;
+  padding:.1em .6em;cursor:pointer;
+  min-width:34px;min-height:24px;      /* WCAG 2.2 SC 2.5.8 Target Size */
+}
+.cellbtn:hover,.cellbtn[aria-current="true"]{background:var(--cardinal);color:var(--white);border-color:var(--cardinal)}
+
+/* tag tree */
+.tree{font-family:var(--mono);font-size:.88em;line-height:1.95;color:var(--ink)}
+.tree .lv{display:block;white-space:pre}
+.tree .t{color:var(--cardinal);font-weight:700}
+.tree .d{color:var(--gray)}
+
+/* stat bars */
+.stat{display:flex;align-items:baseline;gap:.6em;margin-bottom:.1em;flex-wrap:wrap}
+.stat > b{font-family:var(--display);font-size:3em;line-height:1;color:var(--cardinal);font-weight:600;flex:0 0 auto}
+.stat span b{font-weight:700;color:var(--ink)}
+.stat span{font-size:.92em;color:var(--gray);flex:1 1 9em;min-width:9em;line-height:1.35}
+.bar{height:1.2em;background:var(--rule-soft);border-radius:.2em;overflow:hidden;margin:.5em 0 1.6em}
+.bar i{display:block;height:100%;background:var(--cardinal);width:0;transition:width 1s cubic-bezier(.2,.7,.2,1)}
+.bar.alt i{background:var(--gray)}
+
+/* timeline */
+.timeline{position:relative;margin:2.2em 0 1.4em;padding-top:3.4em}
+.timeline .track{height:.3em;background:var(--rule);border-radius:.2em;position:relative}
+.timeline .track i{position:absolute;left:0;top:0;bottom:0;background:var(--cardinal);border-radius:.2em}
+.tmark{position:absolute;top:0;transform:translateX(-50%);text-align:center;width:11em}
+.tmark .dot{
+  width:.95em;height:.95em;border-radius:50%;background:var(--white);
+  border:.22em solid var(--cardinal);margin:0 auto;position:absolute;
+  left:50%;bottom:-.5em;transform:translateX(-50%);
+}
+.tmark .d{font-family:var(--condensed);text-transform:uppercase;letter-spacing:.12em;font-weight:700;font-size:.82em;color:var(--cardinal)}
+.tmark .l{font-size:.8em;color:var(--gray);line-height:1.35;margin-top:.2em}
+.tmark.now .dot{background:var(--cardinal)}
+.tmark.now .d{color:var(--ink)}
+
+/* stepper (the behind-the-scenes pipelines) */
+.stepper{display:grid;grid-template-columns:15.5em 1fr;gap:1.6em;flex:1;min-height:0}
+.steplist{display:flex;flex-direction:column;gap:.35em}
+.steplist button{
+  font:inherit;font-size:.88em;text-align:left;width:100%;
+  border:0;border-left:.22em solid var(--rule-soft);background:transparent;
+  padding:.6em .8em;cursor:pointer;color:var(--gray);
+  display:flex;gap:.65em;align-items:flex-start;line-height:1.3;border-radius:0 .25em .25em 0;
+  min-height:24px;                     /* WCAG 2.2 SC 2.5.8 Target Size */
+}
+.steplist button .n{
+  font-family:var(--mono);font-size:.82em;color:var(--cardinal);
+  flex:0 0 1.6em;font-weight:700;padding-top:.1em;
+}
+.steplist button[aria-selected="true"]{
+  border-left-color:var(--cardinal);background:var(--white);
+  color:var(--ink);font-weight:600;box-shadow:var(--shadow);
+}
+.steplist button:hover{color:var(--ink)}
+.steppanel{
+  background:var(--white);border:.075em solid var(--rule-soft);border-radius:.5em;
+  padding:1.3em 1.5em;box-shadow:var(--shadow);overflow:auto;
+}
+.steppanel h3{margin:0 0 .15em;font-size:1.15em;font-family:var(--text);font-weight:700}
+.steppanel .where{
+  font-family:var(--mono);font-size:.76em;color:var(--blue);
+  margin:0 0 .75em;word-break:break-all;
+}
+.steppanel p{margin:0 0 .6em;font-size:.88em;line-height:1.5;color:#333}
+.steppanel p:last-child{margin-bottom:0}
+pre{
+  background:#141416;color:#E8E6E4;border-radius:.35em;
+  padding:.8em 1em;margin:.55em 0 .2em;overflow:auto;
+  font-family:var(--mono);font-size:.78em;line-height:1.6;
+}
+pre .k{color:#9BE3FF}
+pre .s{color:#B7E88A}
+pre .c{color:#949190}
+pre .r{color:#FF8FA3}
+pre .y{color:#FDDE69}
+code.inl{
+  font-family:var(--mono);font-size:.88em;background:#F1EDEB;
+  padding:.1em .35em;border-radius:.2em;color:var(--cardinal);
+}
+
+/* two-layer PDF diagram */
+.layers{display:grid;grid-template-columns:1fr 1fr;gap:1.4em;align-items:stretch}
+.layer{
+  border-radius:.5em;padding:1.3em 1.4em;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;gap:.5em;
+}
+.layer.look{background:var(--white);border:.075em solid var(--rule-soft)}
+.layer.mean{background:#141416;color:#E8E6E4}
+.layer h3{margin:0;font-size:1.05em;display:flex;align-items:center;gap:.5em}
+.layer.mean h3{color:var(--white)}
+.layer p{margin:0;font-size:.88em;line-height:1.5;color:var(--gray)}
+.layer.mean p{color:#B9B6B4}
+.layer .who{
+  font-family:var(--condensed);text-transform:uppercase;letter-spacing:.13em;
+  font-size:.74em;font-weight:700;color:var(--cardinal);margin-top:auto;padding-top:.7em;
+}
+.layer.mean .who{color:#FF8FA3}
+
+/* source-of-untagged cards with expandable detail */
+.srcgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:.9em;margin-bottom:1.1em}
+.srcbtn{
+  font:inherit;text-align:left;cursor:pointer;
+  background:var(--white);border:.075em solid var(--rule-soft);
+  border-radius:.5em;padding:1em;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;gap:.4em;color:var(--ink);
+}
+.srcbtn[aria-selected="true"]{border-color:var(--cardinal);box-shadow:0 0 0 .14em rgba(186,12,47,.18),var(--shadow)}
+.srcbtn .ic{color:var(--cardinal)}
+.srcbtn b{font-size:.95em}
+.srcbtn span{font-size:.82em;color:var(--gray);line-height:1.4}
+.verdict{
+  font-family:var(--condensed);text-transform:uppercase;letter-spacing:.12em;
+  font-weight:700;font-size:.74em;
+}
+.verdict.no{color:var(--cardinal)}
+.verdict.yes{color:#2F7A3E}
+
+/* rule catalog */
+.rulegrid{display:grid;grid-template-columns:repeat(5,1fr);gap:.55em}
+.rule{
+  background:var(--white);border:.075em solid var(--rule-soft);border-radius:.35em;
+  padding:.6em .7em;font-size:.78em;line-height:1.3;
+  border-left:.26em solid var(--rule);
+}
+.rule b{display:block;font-family:var(--mono);font-size:.95em;margin-bottom:.15em}
+.rule.auto{border-left-color:#2F7A3E}
+.rule.ai{border-left-color:var(--blue)}
+.rule.manual{border-left-color:var(--gray)}
+.legend{display:flex;gap:1.4em;margin-top:1em;font-size:.8em;color:var(--gray)}
+.legend span{display:inline-flex;align-items:center;gap:.4em}
+.legend i{width:.9em;height:.9em;border-radius:.15em;display:block}
+
+/* callouts */
+.callout{
+  background:var(--gold);color:var(--black);
+  border-radius:.5em;padding:.9em 1.1em;font-size:.88em;line-height:1.45;
+  display:flex;gap:.8em;align-items:flex-start;
+}
+.callout .ic{flex:0 0 auto;color:var(--black)}
+.callout b{display:block;margin-bottom:.15em}
+
+.bigquote{
+  font-family:var(--display);font-weight:400;font-size:2.4em;
+  line-height:1.22;letter-spacing:-.01em;max-width:22em;margin:0;
+}
+.bigquote b{font-weight:600;color:var(--cardinal)}
+.slide.cardinal .bigquote b{color:var(--gold)}
+.slide.ink .bigquote b{color:var(--gold)}
+
+.kv{display:grid;grid-template-columns:auto 1fr;gap:.45em 1.1em;font-size:.92em;align-items:baseline}
+.kv dt{font-family:var(--condensed);text-transform:uppercase;letter-spacing:.12em;font-weight:700;font-size:.82em;color:var(--cardinal);white-space:nowrap}
+.kv dd{margin:0;color:#333;line-height:1.45}
+
+.demolink{
+  display:inline-flex;align-items:center;gap:.5em;
+  font:inherit;font-size:.92em;font-weight:600;
+  background:var(--cardinal);color:var(--white);text-decoration:none;
+  padding:.7em 1.2em;border-radius:.35em;border:0;cursor:pointer;
+}
+.demolink:hover{background:var(--cardinal-deep)}
+
+/* section divider */
+.slide.divider{justify-content:center}
+.slide.divider .num{
+  font-family:var(--mono);font-size:1em;letter-spacing:.2em;
+  color:var(--white);margin-bottom:.8em;
+}
+.slide.divider h2{font-size:4em;max-width:14em}
+.slide.divider .standfirst{font-size:1.2em;max-width:28em}
+
+/* ------------------------- overlays --------------------------------- */
+.overlay{
+  position:absolute;inset:0;z-index:20;background:rgba(10,10,11,.985);
+  color:var(--white);padding:3.2em 4em;overflow:auto;font-size:1.40cqw;
+}
+.overlay[hidden]{display:none}
+.overlay h2{font-family:var(--display);font-size:2.2em;margin:0 0 .8em;color:var(--white)}
+#grid{display:grid;grid-template-columns:repeat(6,1fr);gap:.7em}
+#grid button{
+  font:inherit;font-size:.78em;text-align:left;cursor:pointer;line-height:1.3;
+  background:#1E1E21;border:.075em solid #2E2E32;color:#DAD8D6;
+  border-radius:.3em;padding:.6em .7em;min-height:4.4em;
+}
+#grid button:hover,#grid button.cur{border-color:var(--cardinal);color:var(--white)}
+#grid button b{display:block;font-family:var(--mono);font-size:.85em;color:#FF8FA3;margin-bottom:.25em}
+.keys{display:grid;grid-template-columns:repeat(2,1fr);gap:.55em 2.4em;font-size:.95em;max-width:40em}
+.keys div{display:flex;justify-content:space-between;gap:1em;border-bottom:.06em solid #2A2A2E;padding-bottom:.4em}
+kbd{
+  font-family:var(--mono);font-size:.85em;background:#2A2A2E;
+  border:.06em solid #3C3C42;border-radius:.25em;padding:.12em .5em;
+}
+
+#notes{
+  position:absolute;left:0;right:0;bottom:0;z-index:15;
+  background:#141416;color:#E8E6E4;padding:1.1em 2.6em 1.4em;
+  font-size:1.35cqw;line-height:1.5;max-height:34%;overflow:auto;
+  border-top:.2em solid var(--cardinal);
+}
+#notes[hidden]{display:none}
+#notes h3{
+  font-family:var(--condensed);text-transform:uppercase;letter-spacing:.14em;
+  font-size:.8em;color:#FF8FA3;margin:0 0 .35em;
+}
+#notes ul{margin:0;padding-left:1.2em}
+#notes li{margin-bottom:.25em}
+
+#timer{
+  position:absolute;left:2.6em;bottom:1.3em;z-index:7;
+  font-family:var(--mono);font-size:1.15cqw;color:var(--gray);
+  background:var(--white);border:.075em solid var(--rule);
+  border-radius:2em;padding:.35em 1em;
+}
+#timer[data-running="true"]{color:var(--cardinal);border-color:var(--cardinal)}
+
+.sr-only{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+  overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
+}
+:focus-visible{outline:.18em solid var(--cardinal);outline-offset:.14em;border-radius:.1em}
+.slide.cardinal :focus-visible,.slide.ink :focus-visible,.overlay :focus-visible{outline-color:var(--gold)}
+
+@media (prefers-reduced-motion: reduce){
+  *{transition-duration:.01ms !important;animation-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+
+<svg class="sr-only" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/></symbol>
+<symbol id="i-ear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.5a5.5 5.5 0 0 0-5.5 5.5c0 2 .8 3 1.7 4.2.8 1 1.3 1.8 1.3 3.3a3 3 0 0 0 5.9.7"/><path d="M8.8 8.8a2.6 2.6 0 0 1 5.2.2c0 1.6-1.8 2.2-1.8 3.8"/><path d="M17.5 5.2a7.6 7.6 0 0 1 0 10.1M20 2.8a11 11 0 0 1 0 14.9"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2.8 9 5-9 5-9-5 9-5Z"/><path d="m3 12.8 9 5 9-5"/><path d="m3 17.2 9 5 9-5"/></symbol>
+<symbol id="i-heading" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16M15 4v16M5 12h10"/><path d="M19 10.5v9.5"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m3.5 17 4.8-4.6a2 2 0 0 1 2.7 0L20.5 20"/></symbol>
+<symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M9.5 9.5V20M15 9.5V20"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.7 2.7L16 9.6"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4 22 20H2L12 3.4Z"/><path d="M12 9.5v4.4M12 17.2h.01"/></symbol>
+<symbol id="i-wrench" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 3.6a5.5 5.5 0 0 0-6.6 7l-5 5a2.1 2.1 0 0 0 3 3l5-5a5.5 5.5 0 0 0 7-6.6l-3.1 3.1-2.8-.6-.6-2.8 3.1-3.1Z"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2.8H7a2 2 0 0 0-2 2v14.4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.8l-5-5Z"/><path d="M14 2.8v5h5M8.5 13h7M8.5 16.5h5"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5"/></symbol>
+<symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2.8v3.2M15 2.8v3.2M9 18v3.2M15 18v3.2M2.8 9H6M2.8 15H6M18 9h3.2M18 15h3.2"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5M4 19.5h16"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.8h11L20.2 8v12.2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4.8a1 1 0 0 1 1-1Z"/><path d="M8 3.8v5.4h7V3.8M8 21.2v-6.4h8v6.4"/></symbol>
+<symbol id="i-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 9.5h.01M9.5 9.5h.01M13 9.5h.01M16.5 9.5h.01M6 13h.01M18 13h.01M9.5 14.5h5"/></symbol>
+<symbol id="i-people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M16.2 5a3.4 3.4 0 0 1 0 6.6M17.5 14.4A6.2 6.2 0 0 1 21.2 20"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m16.2 16.2 4.3 4.3"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2.8 2.2 5.8 5.8 2.2-5.8 2.2L12 18.8 9.8 13 4 10.8 9.8 8.6 12 2.8Z"/><path d="M19 17.5 20 20l2.5 1-2.5 1-1 2.5" transform="translate(0,-4)"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5.5a2 2 0 0 1 2-2H8M16 3.5h3a2 2 0 0 1 2 2V8M21 16v2.5a2 2 0 0 1-2 2h-3M8 20.5H5a2 2 0 0 1-2-2V16M3.5 12h17"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7.5" width="17" height="12" rx="3"/><path d="M12 3.2v4.3M8.8 13h.01M15.2 13h.01M9.5 16.4h5"/><path d="M3.5 11.5H1.8M22.2 11.5h-1.7"/></symbol>
+<symbol id="i-tex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.5h9M8 5.5v13"/><path d="m14 9 6.5 9.5M20.5 9 14 18.5"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5-7 7 7 7"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 5 7 7-7 7"/></symbol>
+<symbol id="i-gridi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.2"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6.8V12l3.4 2"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10" width="15" height="10.5" rx="2"/><path d="M8 10V7.2a4 4 0 0 1 8 0V10"/></symbol>
+</defs></svg>
+
+<main id="deck" aria-roledescription="slide deck" aria-label="Building Accessibility into Digital Documents">
+  <div id="railtop" aria-hidden="true">
+    <span class="wordmark">Ball State Computer Science &nbsp;/&nbsp; TechTalk</span>
+    <span class="count"><span id="cnum">1</span> / <span id="ctot">32</span></span>
+  </div>
+  <div id="slides"></div>
+  <p id="live" class="sr-only" aria-live="polite" role="status"></p>
+  <div id="progress" aria-hidden="true"><i></i></div>
+  <output id="timer" data-running="false">00:00</output>
+  <div id="nav">
+    <button class="navbtn" id="bprev" type="button" title="Previous slide (left arrow)"><svg class="ic sm" aria-hidden="true"><use href="#i-left"/></svg><span class="sr-only">Previous slide</span></button>
+    <button class="navbtn" id="bgrid" type="button" title="All slides (O)"><svg class="ic sm" aria-hidden="true"><use href="#i-gridi"/></svg><span class="sr-only">Show all slides</span></button>
+    <button class="navbtn" id="bnext" type="button" title="Next slide (right arrow)"><svg class="ic sm" aria-hidden="true"><use href="#i-right"/></svg><span class="sr-only">Next slide</span></button>
+  </div>
+
+  <aside id="notes" hidden><h3>Speaker notes</h3><div id="notesbody"></div></aside>
+
+  <div class="overlay" id="gridov" hidden role="dialog" aria-modal="true" aria-label="All slides">
+    <h2>All slides</h2><div id="grid"></div>
+  </div>
+
+  <div class="overlay" id="helpov" hidden role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+    <h2>Keyboard</h2>
+    <div class="keys">
+      <div><span>Next / previous slide</span><span><kbd>&rarr;</kbd> <kbd>&larr;</kbd> <kbd>Space</kbd></span></div>
+      <div><span>First / last slide</span><span><kbd>Home</kbd> <kbd>End</kbd></span></div>
+      <div><span>All slides</span><span><kbd>O</kbd></span></div>
+      <div><span>Speaker notes</span><span><kbd>N</kbd></span></div>
+      <div><span>Start / stop the talk timer</span><span><kbd>T</kbd></span></div>
+      <div><span>Reset the timer</span><span><kbd>Shift</kbd> <kbd>T</kbd></span></div>
+      <div><span>Full screen</span><span><kbd>F</kbd></span></div>
+      <div><span>This help / close</span><span><kbd>?</kbd> <kbd>Esc</kbd></span></div>
+    </div>
+    <p style="margin-top:1.6em;font-size:.92em;color:#B9B6B4;max-width:40em">
+      Inside a slide, <kbd>Tab</kbd> reaches every control and the arrow keys move
+      through a step list once it has focus. Slide changes are announced to a
+      screen reader. That is deliberate: a talk about accessible documents should
+      not be given from an inaccessible deck.
+    </p>
+  </div>
+</main>
+
+<script>
+// Slide content lives in data so the deck stays one file and the grid,
+// progress bar and notes all read from the same source of truth.
+// ---------------------------------------------------------------------
+// Slide content. Each entry is {sec, title, cls, html, notes}. Keeping it
+// in data (rather than 32 hand-written <section> blocks) is what lets the
+// overview grid, the progress bar and the speaker notes all stay in sync.
+// ---------------------------------------------------------------------
+const ic = (n, cls) => '<svg class="ic ' + (cls || '') + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
+
+const SLIDES = [
+
+/* 1 ---------------------------------------------------------------- */
+{
+  sec: 'Title', title: 'Building Accessibility into Digital Documents',
+  cls: 'title-slide',
+  html: `
+    <div class="title-rule"></div>
+    <h1>Building accessibility <span>into digital documents</span></h1>
+    <p class="sub">What it takes to make a document a screen reader can actually read.
+    And the tools I am building, so faculty do not have to do it by hand.</p>
+    <div class="title-meta">
+      <div><span>Presenter</span><b>Sinclair Nzenwata</b></div>
+      <div><span>Advisor</span><b>Dr. Jay Bagga</b></div>
+      <div><span>CS 499</span><b>Independent study, Fall 2026</b></div>
+      <div><span>Today</span><b>30 November 2026 &middot; RB 353</b></div>
+    </div>`,
+  notes: ['Hi, I am Sinclair. This is a CS 499 independent study with Dr. Bagga.',
+          'Promise for the next 45 minutes: you will leave knowing what "tagged" means, why your PDFs probably are not, and what we can do about it.',
+          'Press T now to start the talk timer.']
+},
+
+/* 2 ---------------------------------------------------------------- */
+{
+  sec: 'Motivation', title: 'A document that looks right and reads wrong',
+  html: `
+    <p class="eyebrow">01 &middot; The problem, in one slide</p>
+    <h2>This handout looks fine. <em>Flip the switch.</em></h2>
+    <div class="slide-body">
+      <div class="switch" role="group" aria-label="View mode">
+        <button type="button" data-tab="look" aria-pressed="true">${ic('eye','sm')} What you see</button>
+        <button type="button" data-tab="hear" aria-pressed="false">${ic('ear','sm')} What a screen reader gets</button>
+      </div>
+      <div class="panes">
+        <div class="pane" data-pane="look">
+          <div class="page">
+            <p class="fakeH">Photosynthesis: Week 9 Handout</p>
+            <p>The light-dependent reactions take place in the thylakoid membrane.</p>
+            <p class="fakeH2">Comparing the two stages</p>
+            <div class="imgbox">[ diagram of a chloroplast ]</div>
+            <table><tbody>
+              <tr><td><b>Stage</b></td><td><b>Location</b></td><td><b>Output</b></td></tr>
+              <tr><td>Light reactions</td><td>Thylakoid</td><td>ATP, NADPH</td></tr>
+              <tr><td>Calvin cycle</td><td>Stroma</td><td>G3P</td></tr>
+            </tbody></table>
+          </div>
+        </div>
+        <div class="pane" data-pane="hear" hidden>
+          <div class="readout">
+            <span class="dim">&gt; screen reader, reading the same file</span><br><br>
+            <span class="sr">"Photosynthesis, Week 9 Handout."</span> <span class="bad">&larr; text, not a heading. No way to jump to it.</span><br>
+            <span class="sr">"The light-dependent reactions take place in the thylakoid membrane."</span><br>
+            <span class="sr">"Comparing the two stages."</span> <span class="bad">&larr; also just text</span><br>
+            <span class="bad">"Graphic."</span> <span class="dim">&larr; no description at all</span><br>
+            <span class="sr">"Stage. Location. Output. Light reactions. Thylakoid. ATP, NADPH.
+            Calvin cycle. Stroma. G3P."</span> <span class="bad">&larr; nine loose words, no table, no headers</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="footnote">Both panels are the same file. Nothing about the appearance changed.</p>`,
+  notes: ['Click the second button. Let the room read the right-hand panel in silence for a beat.',
+          'The point: everything that makes this usable is invisible. You cannot proofread it by looking.',
+          'This is the whole talk in one slide. Everything after this is "why" and "what do we do".']
+},
+
+/* 3 ---------------------------------------------------------------- */
+{
+  sec: 'Motivation', title: 'How common is this?',
+  html: `
+    <p class="eyebrow">01 &middot; Scale</p>
+    <h2>Nearly 20,000 scholarly PDFs.<br><em>3.2% passed.</em></h2>
+    <div class="slide-body">
+      <div class="cards c2" style="align-items:start">
+        <div>
+          <div class="stat"><b data-count="3.2">0</b><span>of 19,997 scholarly PDFs met <b>all six</b> criteria</span></div>
+          <div class="bar"><i data-w="3.2"></i></div>
+          <div class="stat"><b data-count="74.9">0</b><span>met <b>none</b> of the six</span></div>
+          <div class="bar alt"><i data-w="74.9"></i></div>
+        </div>
+        <div class="cards" style="gap:.8em">
+          <div class="card">
+            <span class="ic">${ic('search')}</span>
+            <h3>What the six criteria were</h3>
+            <p>Tagged content, a document title, a declared language, alt text,
+            correct heading structure and table headers. Machine-checkable, every one.</p>
+          </div>
+          <div class="callout">
+            <span class="ic">${ic('alert')}</span>
+            <span><b>Read that number carefully.</b>
+            Six automated checks are not full WCAG conformance. 3.2% is the share that
+            cleared a <em>low</em> bar. The real figure is worse, not better.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="footnote">Kumar &amp; Wang, "Uncovering the New Accessibility Crisis in Scholarly PDFs", ACM ASSETS 2024, Table 2 and Figure 2. Corpus spans 2014 to 2023.</p>`,
+  notes: ['Let the bars animate, then say the number out loud.',
+          'Be honest about the caveat: the six criteria are a floor, not WCAG.',
+          'These are published, peer-reviewed PDFs, produced by people who care about their work.']
+},
+
+/* 4 ---------------------------------------------------------------- */
+{
+  sec: 'Motivation', title: 'Why this matters at Ball State now',
+  html: `
+    <p class="eyebrow">01 &middot; Why now</p>
+    <h2>Two dates on Ball State&rsquo;s calendar</h2>
+    <div class="slide-body">
+      <div class="timeline" id="tl">
+        <div class="track"><i id="tlfill"></i></div>
+        <div class="tmark now" style="left:8%">
+          <span class="d">Today</span>
+          <span class="l">30 Nov 2026</span>
+          <span class="dot"></span>
+        </div>
+        <div class="tmark" style="left:46%">
+          <span class="d">4 Jan 2027</span>
+          <span class="l">Internal academic readiness target for instructional digital content</span>
+          <span class="dot"></span>
+        </div>
+        <div class="tmark" style="left:86%">
+          <span class="d">26 Apr 2027</span>
+          <span class="l">ADA Title II web and digital content compliance date</span>
+          <span class="dot"></span>
+        </div>
+      </div>
+      <div class="cards c3" style="margin-top:2.2em">
+        <div class="card"><span class="ic">${ic('clock')}</span><h3><span id="d1">&hellip;</span> days</h3><p>until the internal readiness target.</p></div>
+        <div class="card"><span class="ic">${ic('clock')}</span><h3><span id="d2">&hellip;</span> days</h3><p>until the Title II compliance date.</p></div>
+        <div class="card" style="background:var(--gold);border-color:var(--gold)">
+          <h3>And then?</h3>
+          <p style="color:#222">Compliance is the floor. Students need equal access to the material
+          whether or not a deadline is attached to it.</p>
+        </div>
+      </div>
+    </div>
+    <p class="footnote">Sources: Ball State Digital Accessibility; U.S. DOJ ADA Title II web and mobile app rule.</p>`,
+  notes: ['The day counts are computed live from the system clock, so they are right whenever this deck is opened.',
+          'Do not lean on fear. The deadline gets attention; the students are the reason.',
+          'This is also why the tooling question is urgent: there is a lot of back catalogue and not much time.']
+},
+
+/* 5 ---------------------------------------------------------------- */
+{
+  sec: 'Foundations', title: 'Section: Foundations',
+  cls: 'divider cardinal',
+  html: `
+    <p class="num">02</p>
+    <h2>Foundations</h2>
+    <p class="standfirst">Four ideas you need before any of the engineering makes sense.
+    If you take only one thing from this talk, take the next slide.</p>`,
+  notes: ['Quick breath. Tell them this section is the conceptual core.']
+},
+
+/* 6 ---------------------------------------------------------------- */
+{
+  sec: 'Foundations', title: 'Every document has two layers',
+  html: `
+    <p class="eyebrow">02 &middot; The central idea</p>
+    <h2>Every document has <em>two layers</em></h2>
+    <p class="standfirst">Almost every accessibility bug in this talk is the same bug:
+    the look layer is right and the meaning layer is missing.</p>
+    <div class="slide-body">
+      <div class="layers">
+        <div class="layer look">
+          <h3>${ic('eye')} The look layer</h3>
+          <p>Letters and shapes at fixed positions on the page. Sizes, weights, lines,
+          colour, spacing. This is what a projector shows and a printer prints.</p>
+          <p><b>Who reads it:</b> people looking at the page.</p>
+          <p class="who">Always present</p>
+        </div>
+        <div class="layer mean">
+          <h3>${ic('layers')} The meaning layer</h3>
+          <p>"This is a level-2 heading." "This image means X." "This cell belongs
+          to that column header." "This document is in English."</p>
+          <p><b>Who reads it:</b> screen readers, braille displays, text reflowing on a phone,
+          translation, search, every future tool.</p>
+          <p class="who">Optional, and usually absent</p>
+        </div>
+      </div>
+      <div class="callout" style="margin-top:1.2em">
+        <span class="ic">${ic('spark')}</span>
+        <span><b>In PDF, the meaning layer has a name: tags.</b>
+        A PDF with that layer is a <em>tagged</em> PDF. Hold on to that word.
+        Two thirds of this talk is about where it goes missing.</span>
+      </div>
+    </div>`,
+  notes: ['This slide is the spine. Say the phrase "look layer / meaning layer" and reuse it all talk.',
+          'Analogy that lands: the look layer is the printed page, the meaning layer is the table of contents, index and captions all at once, written for a machine.',
+          'Introduce the word "tagged" here, once, clearly.']
+},
+
+/* 7 ---------------------------------------------------------------- */
+{
+  sec: 'Foundations', title: 'A heading is not big bold text',
+  html: `
+    <p class="eyebrow">02 &middot; Headings</p>
+    <h2>A heading is not big bold text</h2>
+    <div class="slide-body">
+      <div class="switch" role="group" aria-label="View mode">
+        <button type="button" data-tab="look" aria-pressed="true">${ic('eye','sm')} Visual formatting</button>
+        <button type="button" data-tab="hear" aria-pressed="false">${ic('heading','sm')} Semantic structure</button>
+      </div>
+      <div class="panes">
+        <div class="pane" data-pane="look">
+          <div class="cards c2">
+            <div class="page">
+              <p style="font-size:1.5em;font-weight:700;margin:0 0 .5em">Introduction</p>
+              <p>Lorem ipsum paragraph of body text.</p>
+              <p style="font-size:1.2em;font-weight:700;margin:.8em 0 .4em">Methods</p>
+              <p>Lorem ipsum paragraph of body text.</p>
+              <p style="font-size:1.2em;font-weight:700;margin:.8em 0 .4em">Results</p>
+              <p>Lorem ipsum paragraph of body text.</p>
+            </div>
+            <div class="card" style="justify-content:center">
+              <span class="tag">What the author did</span>
+              <h3>Selected the text and pressed <b>B</b>, then bumped the size.</h3>
+              <p>Looks like a document with three sections. To a machine it is five
+              paragraphs, two of which happen to be bigger and bolder.</p>
+            </div>
+          </div>
+        </div>
+        <div class="pane" data-pane="hear" hidden>
+          <div class="cards c2">
+            <div class="page">
+              <div class="tree">
+                <span class="lv"><span class="t">H1</span>  Introduction</span>
+                <span class="lv"><span class="d">P</span>   Lorem ipsum&hellip;</span>
+                <span class="lv">  <span class="t">H2</span> Methods</span>
+                <span class="lv">  <span class="d">P</span>  Lorem ipsum&hellip;</span>
+                <span class="lv">  <span class="t">H2</span> Results</span>
+                <span class="lv">  <span class="d">P</span>  Lorem ipsum&hellip;</span>
+              </div>
+            </div>
+            <div class="card" style="justify-content:center">
+              <span class="tag">What this buys</span>
+              <h3>A table of contents nobody had to write.</h3>
+              <p>Screen reader users navigate by heading. Press H, jump to the next
+              section. Without real headings there is nothing to jump to, so the only
+              way through a 40-page document is one line at a time.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="footnote">WCAG 2.2 SC 1.3.1 Info and Relationships; SC 2.4.6 Headings and Labels.</p>`,
+  notes: ['Ask the room: who has navigated a long document by heading? Most sighted people never have.',
+          'The "press H to jump" detail is the one that makes people understand.',
+          'This is also the rule I retired from my own checker (A002) - guessing "is this bold text a heading?" produced too many false positives. Mention if asked.']
+},
+
+/* 8 ---------------------------------------------------------------- */
+{
+  sec: 'Foundations', title: 'Alt text depends on intent',
+  html: `
+    <p class="eyebrow">02 &middot; Images</p>
+    <h2>The right alt text depends on <em>why the image is there</em></h2>
+    <p class="standfirst">Same image. Same course. Two different correct answers.
+    No algorithm can pick between them without asking the instructor.</p>
+    <div class="slide-body">
+      <div class="switch" role="tablist" aria-label="Context">
+        <button type="button" role="tab" data-tab="lecture" aria-selected="true">In lecture notes</button>
+        <button type="button" role="tab" data-tab="exam" aria-selected="false">In the exam</button>
+      </div>
+      <div class="panes">
+        <div class="pane" data-pane="lecture">
+          <div class="cards c2">
+            <div class="imgbox" style="height:auto;padding:3em;font-size:1em">[ circuit diagram: series resistors ]</div>
+            <div class="card">
+              <span class="tag">Teaching</span>
+              <h3>Describe the concept in full.</h3>
+              <p>"Three resistors in series across a 9-volt source: 100, 220 and
+              330 ohms. The same current flows through all three; the voltage drops add up."</p>
+              <p><b>Goal:</b> a student who cannot see the figure learns the same thing from the sentence.</p>
+            </div>
+          </div>
+        </div>
+        <div class="pane" data-pane="exam" hidden>
+          <div class="cards c2">
+            <div class="imgbox" style="height:auto;padding:3em;font-size:1em">[ the same circuit diagram ]</div>
+            <div class="card" style="border-color:var(--cardinal)">
+              <span class="tag">Assessing</span>
+              <h3>Describe it without answering it.</h3>
+              <p>"Three resistors in series across a 9-volt source, labelled
+              100, 220 and 330 ohms."</p>
+              <p><b>Goal:</b> give the same information a sighted candidate gets,
+              and not one word more. The first version hands over the answer.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="callout" style="margin-top:1.1em">
+        <span class="ic">${ic('people')}</span>
+        <span><b>This is why my tool asks instead of deciding.</b>
+        It can draft a description; it cannot know whether the figure is being taught or tested.</span>
+      </div>
+    </div>
+    <p class="footnote">WCAG 2.2 SC 1.1.1 Non-text Content.</p>`,
+  notes: ['This is the slide faculty remember. Tell it as a story about one instructor.',
+          'It is also the argument against full automation, and the reason the AI suggestion in my tool is a draft, never an apply.',
+          'Carlos (BSU digital accessibility) gave me the screenshot-of-code version of this example.']
+},
+
+/* 9 ---------------------------------------------------------------- */
+{
+  sec: 'Foundations', title: 'A number without a header is just a number',
+  html: `
+    <p class="eyebrow">02 &middot; Tables</p>
+    <h2>A number without a header is <em>just a number</em></h2>
+    <p class="standfirst">Click any score. The readout shows what a screen reader announces
+    for that cell, with and without table headers.</p>
+    <div class="slide-body">
+      <div class="switch" role="group" aria-label="Table markup">
+        <button type="button" data-tab="without" aria-pressed="true">Cells tagged as data</button>
+        <button type="button" data-tab="with" aria-pressed="false">First row tagged as headers</button>
+      </div>
+      <div class="cards c2">
+        <div class="page">
+          <table id="probe"><tbody>
+            <tr><td data-h="">Student</td><td data-h="">Midterm</td><td data-h="">Final</td></tr>
+            <tr><td data-h="">A. Rivera</td>
+                <td><button type="button" class="cellbtn" data-col="Midterm" data-row="A. Rivera" data-v="85">85</button></td>
+                <td><button type="button" class="cellbtn" data-col="Final" data-row="A. Rivera" data-v="91">91</button></td></tr>
+            <tr><td data-h="">B. Okafor</td>
+                <td><button type="button" class="cellbtn" data-col="Midterm" data-row="B. Okafor" data-v="78">78</button></td>
+                <td><button type="button" class="cellbtn" data-col="Final" data-row="B. Okafor" data-v="88">88</button></td></tr>
+          </tbody></table>
+        </div>
+        <div class="readout" id="cellout">
+          <span class="dim">&gt; pick a score on the left</span>
+        </div>
+      </div>
+      <div class="callout" style="margin-top:1.1em">
+        <span class="ic">${ic('table')}</span>
+        <span><b>And one worse case:</b> when a long table breaks across two PDF pages,
+        page two often becomes a separate table with no header row at all.</span>
+      </div>
+    </div>
+    <p class="footnote">WCAG 2.2 SC 1.3.1. A bold first row is not a header row. The cell has to be tagged TH.</p>`,
+  notes: ['Click 85 in the left mode, then switch the toggle and click it again. The contrast does the teaching.',
+          'In Acrobat this is a TD that should be a TH - exactly the repair I did by hand in the week 4 experiment.',
+          'Tee up the split-table problem; it pays off on the Workbench slide.']
+},
+
+/* 10 --------------------------------------------------------------- */
+{
+  sec: 'What I built', title: 'Section: What I built',
+  cls: 'divider cardinal',
+  html: `
+    <p class="num">03</p>
+    <h2>What I built</h2>
+    <p class="standfirst">Three tools, one shared brain, and then, for the
+    engineers in the room, exactly what happens between a keystroke and a tagged PDF.</p>`,
+  notes: ['Switching from concepts to engineering. Flag that the next few slides get technical and that is on purpose.']
+},
+
+/* 11 --------------------------------------------------------------- */
+{
+  sec: 'What I built', title: 'Three tools, in plain English',
+  html: `
+    <p class="eyebrow">03 &middot; The tools</p>
+    <h2>Three tools, in plain English</h2>
+    <p class="standfirst">They have boring internal code names. Here is what they actually are.</p>
+    <div class="slide-body">
+      <div class="cards c3">
+        <div class="card">
+          <span class="ic">${ic('search')}</span>
+          <span class="tag">internally: "Checker"</span>
+          <h3>A second pair of eyes inside Google Docs</h3>
+          <p>An add-on that reads the document you already have open and lists what
+          is wrong, in a sidebar, where you are already working. You do not change editor.</p>
+          <p style="color:var(--blue)"><b>Apps Script &middot; Google Docs</b></p>
+        </div>
+        <div class="card" style="border-color:var(--cardinal);box-shadow:0 0 0 .14em rgba(186,12,47,.16),var(--shadow)">
+          <span class="ic">${ic('doc')}</span>
+          <span class="tag">internally: "Author"</span>
+          <h3>An accessibility-first word editor</h3>
+          <p>A word processor that will not let you save a document with a serious
+          accessibility problem in it. Structure is not something you add afterwards.
+          It is the only way the editor can store your work.</p>
+          <p style="color:var(--blue)"><b>React &middot; TipTap &middot; in the browser</b></p>
+        </div>
+        <div class="card">
+          <span class="ic">${ic('wrench')}</span>
+          <span class="tag">internally: "Workbench"</span>
+          <h3>A repair shop for the files you already have</h3>
+          <p>Drop in a PowerPoint deck or a PDF. It finds the problems, ranks them
+          worst-first and fixes what it safely can. One click each, nothing
+          applied without you.</p>
+          <p style="color:var(--blue)"><b>React &middot; pdf.js &middot; pdf-lib &middot; JSZip</b></p>
+        </div>
+      </div>
+      <div class="callout" style="margin-top:1.3em;background:var(--sky)">
+        <span class="ic">${ic('people')}</span>
+        <span><b>One prevents. One audits. One repairs.</b>
+        Prevention is the better engineering answer. Repair is what faculty need in
+        January, because the documents already exist.</span>
+      </div>
+    </div>`,
+  notes: ['Say the plain-English name first, the code name second, every time from here on.',
+          'The honest framing: I started with prevention because it is the interesting CS problem. The pivot slide explains why repair took over.']
+},
+
+/* 12 --------------------------------------------------------------- */
+{
+  sec: 'What I built', title: 'One brain, three faces',
+  html: `
+    <p class="eyebrow">03 &middot; Architecture</p>
+    <h2>One brain, three faces</h2>
+    <p class="standfirst">Every tool turns its own format into the same shape, then asks the
+    same question. That is the only reason three different products agree with each other.</p>
+    <div class="slide-body">
+      <div class="cards c4" style="align-items:stretch">
+        <div class="card"><span class="tag">Readers</span>
+          <h3>Format in</h3>
+          <p>Google Doc &middot; TipTap editor state &middot; <code class="inl">.pptx</code> (JSZip + XML)
+          &middot; <code class="inl">.pdf</code> (pdf.js struct tree) &middot; <code class="inl">.a11ydoc.json</code></p>
+        </div>
+        <div class="card" style="border-color:var(--cardinal)"><span class="tag">The shape</span>
+          <h3>DocumentModel</h3>
+          <p>A flat array of nodes: <code class="inl">title</code>, <code class="inl">heading</code>,
+          <code class="inl">paragraph</code>, <code class="inl">figure</code>, <code class="inl">table</code>,
+          <code class="inl">section</code>. Each one carries where it came from, so a fix can find it again.</p>
+        </div>
+        <div class="card" style="border-color:var(--cardinal)"><span class="tag">The brain</span>
+          <h3>runAccessibilityChecks()</h3>
+          <p>15 rules. Pure functions, no I/O, <b>no runtime dependencies at all</b>,
+          which is what lets the identical code run inside Google Apps Script and in a browser tab.</p>
+        </div>
+        <div class="card"><span class="tag">Writers</span>
+          <h3>Fix out</h3>
+          <p>Rewrite the slide XML &middot; patch the PDF structure tree &middot;
+          write a new tagged PDF. Always back to the original format, so nothing is lost on the way.</p>
+        </div>
+      </div>
+      <div class="cards c2" style="margin-top:1.2em">
+        <div class="callout" style="background:var(--leaf)">
+          <span class="ic">${ic('cpu')}</span>
+          <span><b>Why "no dependencies" is a hard rule.</b>
+          Apps Script has no npm. The core is bundled with esbuild into one file and
+          pasted into Google's runtime, so a single node-module import breaks the add-on.</span>
+        </div>
+        <div class="callout" style="background:var(--sky)">
+          <span class="ic">${ic('check')}</span>
+          <span><b>The payoff.</b> A bug fixed in A011 is fixed in all three products in one
+          commit. The PowerPoint and PDF paths cannot drift into two different
+          definitions of "accessible".</span>
+        </div>
+      </div>
+    </div>`,
+  notes: ['This is the slide the software engineers in the room came for. Slow down.',
+          'The zero-dependency constraint is a genuinely interesting design consequence of a weird deployment target.',
+          'Monorepo: packages/core, packages/formats, apps/author, apps/worker, plus the Apps Script build.']
+},
+
+/* 13 --------------------------------------------------------------- */
+{
+  sec: 'Behind the scenes', title: 'What happens when you type a word',
+  html: `
+    <p class="eyebrow">03 &middot; Behind the scenes &middot; 1 of 6</p>
+    <h2>You type a word</h2>
+    <p class="standfirst">In the accessibility-first editor. Step through what the keystroke sets off.</p>
+    <div class="slide-body">
+      <div class="stepper" data-stepper>
+        <div class="steplist" role="tablist" aria-label="Pipeline steps">
+          <button type="button" role="tab" aria-selected="true"><span class="n">01</span>Keystroke reaches ProseMirror</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">02</span>A transaction, not a string edit</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">03</span>Debounce: 300 ms of quiet</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">04</span>Adapter builds a DocumentModel</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">05</span>15 rules run, start to finish</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">06</span>React re-renders the sidebar</button>
+        </div>
+        <div class="steppanel" role="tabpanel" data-panels>
+          <div data-step>
+            <h3>Keystroke reaches ProseMirror</h3>
+            <p class="where">apps/author &middot; TipTap (ProseMirror) editor view</p>
+            <p>The editor is not a <code class="inl">contenteditable</code> box that we read
+            HTML out of afterwards. TipTap holds a <b>schema</b>: a declaration of which
+            node types are legal and where. A heading is a node type, not a style.</p>
+            <p>That single decision is the whole prevention argument. You cannot
+            accidentally produce fake-bold-heading in this editor, because there is
+            nowhere in the document tree to put one.</p>
+          </div>
+          <div data-step hidden>
+            <h3>A transaction, not a string edit</h3>
+            <p class="where">ProseMirror state &rarr; new immutable doc</p>
+            <p>Every change is a transaction applied to an immutable document, producing
+            a new document. We never diff text. We are handed the new tree.</p>
+            <pre><span class="c">// what the editor state actually holds</span>
+{ <span class="k">type</span>: <span class="s">"heading"</span>, <span class="k">attrs</span>: { <span class="k">level</span>: <span class="y">2</span> },
+  <span class="k">content</span>: [ { <span class="k">type</span>: <span class="s">"text"</span>, <span class="k">text</span>: <span class="s">"Comparing the two stages"</span> } ] }</pre>
+          </div>
+          <div data-step hidden>
+            <h3>Debounce: 300 ms of quiet</h3>
+            <p class="where">apps/author &middot; useAccessibilityReport()</p>
+            <p>Running the rules on every keypress would re-render the sidebar mid-word and
+            flash an error at you for a heading you have not finished typing. So the
+            check waits until you stop.</p>
+            <p>This is an accessibility decision as much as a performance one: a live
+            region that updates on every character is unusable with a screen reader,
+            and an error that appears and vanishes is worse than no error.</p>
+          </div>
+          <div data-step hidden>
+            <h3>Adapter builds a DocumentModel</h3>
+            <p class="where">packages/core &middot; toDocumentModel()</p>
+            <p>The ProseMirror tree is walked once and flattened into the shared shape.
+            Headings keep their level, images keep alt title and description, tables keep
+            which cells are headers, and every node records where it came from.</p>
+            <pre>{ <span class="k">documentName</span>: <span class="s">"Week 9 Handout"</span>,
+  <span class="k">source</span>: <span class="s">"tiptap"</span>,
+  <span class="k">nodes</span>: [
+    { <span class="k">type</span>: <span class="s">"title"</span>,   <span class="k">text</span>: <span class="s">"Photosynthesis"</span> },
+    { <span class="k">type</span>: <span class="s">"heading"</span>, <span class="k">level</span>: <span class="y">2</span>, <span class="k">text</span>: <span class="s">"Comparing&hellip;"</span> },
+    { <span class="k">type</span>: <span class="s">"figure"</span>,  <span class="k">altDescription</span>: <span class="r">""</span> }   <span class="c">// &larr; A004 will fire</span>
+  ] }</pre>
+          </div>
+          <div data-step hidden>
+            <h3>15 rules run, start to finish</h3>
+            <p class="where">packages/core &middot; runAccessibilityChecks(model)</p>
+            <p>A single pass over the node array. Each rule is a pure function of the
+            model; no network, no file system, no DOM. On a normal document this is
+            sub-millisecond, which is why we can afford to do it on every pause.</p>
+            <pre>{ <span class="k">code</span>: <span class="s">"A004"</span>, <span class="k">severity</span>: <span class="s">"error"</span>, <span class="k">fixable</span>: <span class="s">"ai-assisted"</span>,
+  <span class="k">message</span>: <span class="s">"Image has no alternative description."</span>,
+  <span class="k">nodeIndex</span>: <span class="y">2</span>, <span class="k">location</span>: { <span class="k">page</span>: <span class="y">1</span> } }</pre>
+          </div>
+          <div data-step hidden>
+            <h3>React re-renders the sidebar</h3>
+            <p class="where">apps/author &middot; issue list + inline markers</p>
+            <p>The report becomes state. Each issue knows its <code class="inl">nodeIndex</code>,
+            so clicking it scrolls to and focuses the offending block rather than just
+            describing it.</p>
+            <p>Error-level issues also flip a flag that the Save button reads. Nothing
+            is blocked yet, because you are still typing, but the editor already knows
+            whether this document is saveable.</p>
+          </div>
+        </div>
+      </div>
+    </div>`,
+  notes: ['Use the arrow keys once the step list has focus - it is a real tablist.',
+          'The schema point in step 1 is the single best engineering idea in the project. Dwell on it.',
+          'If someone asks about performance: the rules are O(n) over nodes, no reflow, no layout read.']
+},
+
+/* 14 --------------------------------------------------------------- */
+{
+  sec: 'Behind the scenes', title: 'What happens when you click Check',
+  html: `
+    <p class="eyebrow">03 &middot; Behind the scenes &middot; 2 of 6</p>
+    <h2>You click <em>Check</em></h2>
+    <p class="standfirst">The same brain, reached from Google Docs instead. This is the
+    path with the strangest constraints.</p>
+    <div class="slide-body">
+      <div class="stepper" data-stepper>
+        <div class="steplist" role="tablist" aria-label="Pipeline steps">
+          <button type="button" role="tab" aria-selected="true"><span class="n">01</span>Sidebar asks the Apps Script server</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">02</span>Walk the live Google Doc</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">03</span>Same DocumentModel, same rules</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">04</span>Rank before you render</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">05</span>Click an issue, land on the problem</button>
+        </div>
+        <div class="steppanel" role="tabpanel" data-panels>
+          <div data-step>
+            <h3>Sidebar asks the Apps Script server</h3>
+            <p class="where">src/ &middot; google.script.run</p>
+            <p>The sidebar is a sandboxed iframe and cannot reach the document itself. It
+            calls a function running in Google's own runtime, and that function is the
+            only thing allowed to touch your file.</p>
+            <p>Practical consequence: the document never leaves Google. For the
+            rule checking there is no server of mine involved at all.</p>
+          </div>
+          <div data-step hidden>
+            <h3>Walk the live Google Doc</h3>
+            <p class="where">DocumentApp &rarr; adapter</p>
+            <p>Paragraphs carry a real heading attribute in Google Docs, so this reader
+            gets structure for free that the PDF reader has to excavate. Images expose
+            alt title and description as separate fields.</p>
+            <pre><span class="k">body</span>.getParagraphs().forEach(p =&gt; {
+  <span class="k">const</span> h = p.getHeading();   <span class="c">// HEADING1, NORMAL, &hellip;</span>
+  nodes.push(h === NORMAL ? paragraph(p) : heading(p, level(h)));
+});</pre>
+          </div>
+          <div data-step hidden>
+            <h3>Same DocumentModel, same rules</h3>
+            <p class="where">packages/core, bundled by esbuild into the Apps Script project</p>
+            <p>Here is the zero-dependency rule earning its keep. The identical
+            <code class="inl">runAccessibilityChecks()</code> that ran in the browser two slides
+            ago runs inside Google's V8 runtime, from a single bundled file.</p>
+            <p>Not a reimplementation. Not a port. The same function, so the Docs
+            add-on and the editor can never disagree about what A011 means.</p>
+          </div>
+          <div data-step hidden>
+            <h3>Rank before you render</h3>
+            <p class="where">packages/core &middot; rankIssues()</p>
+            <p>A 60-page syllabus can produce two hundred issues. A list of two hundred
+            problems in no particular order is not help. It is a second problem.</p>
+            <p>So issues are sorted by severity, then by how much content they affect,
+            then by how cheap the repair is. The fixes that remove the most
+            barrier for the least work float to the top.</p>
+          </div>
+          <div data-step hidden>
+            <h3>Click an issue, land on the problem</h3>
+            <p class="where">sidebar &rarr; DocumentApp cursor</p>
+            <p>Every issue carries its source location, so the add-on moves the Docs
+            cursor to the exact paragraph or image. You are never asked to go hunting
+            for "the image on page 12".</p>
+            <p>Each issue also carries a <b>why</b>, not just a what. That turns out to matter
+            more than the fix itself, which is where this talk ends up.</p>
+          </div>
+        </div>
+      </div>
+    </div>`,
+  notes: ['The privacy point in step 1 is worth saying out loud to faculty: checking does not upload anything.',
+          'Step 3 is the architectural payoff from the previous slide. Name-check esbuild.',
+          'Ranking is FR-4 in my requirements doc and the thing Carlos asked for first.']
+},
+
+/* 15 --------------------------------------------------------------- */
+{
+  sec: 'Behind the scenes', title: 'What happens when you click Save',
+  html: `
+    <p class="eyebrow">03 &middot; Behind the scenes &middot; 3 of 6</p>
+    <h2>You click <em>Save</em>, and sometimes you cannot</h2>
+    <div class="slide-body">
+      <div class="stepper" data-stepper>
+        <div class="steplist" role="tablist" aria-label="Pipeline steps">
+          <button type="button" role="tab" aria-selected="true"><span class="n">01</span>Re-check, synchronously</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">02</span>The gate: error severity blocks</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">03</span>Serialise to .a11ydoc.json</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">04</span>Why a custom format at all</button>
+        </div>
+        <div class="steppanel" role="tabpanel" data-panels>
+          <div data-step>
+            <h3>Re-check, synchronously</h3>
+            <p class="where">apps/author &middot; onSave</p>
+            <p>The debounced check might be 300 ms stale, and the save path cannot be
+            allowed to use a stale verdict. So the rules run again, right now, on the
+            current document. They are fast enough that this is free.</p>
+          </div>
+          <div data-step hidden>
+            <h3>The gate: error severity blocks</h3>
+            <p class="where">severity: "error" | "warning" | "manual"</p>
+            <p>Three severities, and only one of them stops you. Errors block the save.
+            Warnings and manual checks are surfaced and ignored if you choose.</p>
+            <pre><span class="k">const</span> blocking = report.issues.filter(i =&gt; i.severity === <span class="s">"error"</span>);
+<span class="k">if</span> (blocking.length) <span class="k">return</span> refuse(blocking);  <span class="c">// with the why, and a jump link</span></pre>
+            <p>I want to be careful here. A tool that blocks you is a tool you work around.
+            The gate only earns its place because very few things block, every refusal
+            explains itself, and every refusal is one click from the thing to fix.</p>
+          </div>
+          <div data-step hidden>
+            <h3>Serialise to .a11ydoc.json</h3>
+            <p class="where">versioned document format</p>
+            <p>The saved file is the structured model, not a rendering of it. Headings are
+            stored as headings with levels; figures store alt title and description as
+            first-class fields; tables store which cells are headers.</p>
+            <pre>{ <span class="k">version</span>: <span class="y">1</span>,
+  <span class="k">documentName</span>: <span class="s">"Week 9 Handout"</span>,
+  <span class="k">nodes</span>: [ <span class="c">/* the DocumentModel, verbatim */</span> ] }</pre>
+          </div>
+          <div data-step hidden>
+            <h3>Why a custom format at all</h3>
+            <p class="where">the honest answer</p>
+            <p>Because every format I could have saved to loses something. HTML keeps the
+            structure but not the author's intent fields. <code class="inl">.docx</code> keeps
+            most of it and costs a large dependency. PDF loses the most.</p>
+            <p>The version number is the real point: it means I can change the model as
+            the rules grow and still open a document saved in week 3. A research
+            prototype that cannot read its own old files is not a prototype, it is a demo.</p>
+          </div>
+        </div>
+      </div>
+    </div>`,
+  notes: ['Be self-critical on step 2. Blocking saves is a strong claim and the audience should hear me defend it, not assert it.',
+          'If asked "what if I genuinely cannot write alt text right now" - that is the open design question, and the honest answer is I do not have a good one yet.']
+},
+
+/* 16 --------------------------------------------------------------- */
+{
+  sec: 'Behind the scenes', title: 'What happens when you download a PDF',
+  html: `
+    <p class="eyebrow">03 &middot; Behind the scenes &middot; 4 of 6</p>
+    <h2>You click <em>Download PDF</em></h2>
+    <p class="standfirst">This is where almost every other tool drops the meaning layer.
+    So I wrote the PDF out by hand, object by object.</p>
+    <div class="slide-body">
+      <div class="stepper" data-stepper>
+        <div class="steplist" role="tablist" aria-label="Pipeline steps">
+          <button type="button" role="tab" aria-selected="true"><span class="n">01</span>Why not use a PDF library</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">02</span>Draw the page, and label the ink</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">03</span>Build the structure tree</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">04</span>Wire tags back to the page</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">05</span>Document-level metadata</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">06</span>Read it back and check it</button>
+        </div>
+        <div class="steppanel" role="tabpanel" data-panels>
+          <div data-step>
+            <h3>Why not use a PDF library</h3>
+            <p class="where">the export boundary</p>
+            <p>Most "export to PDF" paths take a laid-out page and print it. The heading
+            you declared becomes 18-point bold text at a coordinate. The structure is
+            not corrupted. It is simply never written down.</p>
+            <p>To keep it, something has to emit the tag objects alongside the drawing
+            commands. That is a low-level job, so the compiler writes PDF syntax directly.</p>
+          </div>
+          <div data-step hidden>
+            <h3>Draw the page, and label the ink</h3>
+            <p class="where">content stream &middot; BDC / EMC</p>
+            <p>Every piece of drawn content is wrapped in a marked-content sequence with
+            a numeric id. That id is the hook the meaning layer will attach to.</p>
+            <pre><span class="c">%% content stream</span>
+/H2 &lt;&lt;/MCID <span class="y">4</span>&gt;&gt; <span class="k">BDC</span>
+  <span class="k">BT</span> /F2 <span class="y">18</span> <span class="k">Tf</span> <span class="y">72 680</span> <span class="k">Td</span> (Comparing the two stages) <span class="k">Tj</span> <span class="k">ET</span>
+<span class="k">EMC</span></pre>
+            <p>Without the BDC/EMC wrapper you have the first panel of slide two:
+            correct ink, no meaning.</p>
+          </div>
+          <div data-step hidden>
+            <h3>Build the structure tree</h3>
+            <p class="where">/StructTreeRoot &rarr; /Document &rarr; /H1, /P, /Figure, /Table</p>
+            <p>A parallel tree of objects describing the document as a document. This is
+            the thing a screen reader actually reads; the page content is what it reads
+            <em>through</em>.</p>
+            <pre><span class="k">12 0 obj</span> &lt;&lt; /Type /StructElem /S /H2 /P <span class="y">10 0 R</span>
+     /Pg <span class="y">3 0 R</span> /K <span class="y">4</span> &gt;&gt; <span class="k">endobj</span>
+<span class="k">13 0 obj</span> &lt;&lt; /Type /StructElem /S /Figure /P <span class="y">10 0 R</span>
+     /Pg <span class="y">3 0 R</span> /K <span class="y">5</span>
+     /Alt (<span class="s">Chloroplast cross-section showing the thylakoid&hellip;</span>) &gt;&gt; <span class="k">endobj</span></pre>
+          </div>
+          <div data-step hidden>
+            <h3>Wire tags back to the page</h3>
+            <p class="where">/ParentTree &middot; /StructParents</p>
+            <p>The link runs both ways. Each page declares a <code class="inl">/StructParents</code>
+            key; a number tree maps that key to the structure elements for that page's
+            marked content. Get this wrong and the tags exist but describe nothing.</p>
+            <p>For a table that breaks across pages, the same mechanism carries
+            <code class="inl">/Headers</code> on each data cell, pointing at the
+            <code class="inl">/ID</code> of a header cell that may live on the previous page.
+            That is how page two of a long table keeps its headings.</p>
+          </div>
+          <div data-step hidden>
+            <h3>Document-level metadata</h3>
+            <p class="where">catalog</p>
+            <pre><span class="k">/MarkInfo</span>  &lt;&lt; /Marked <span class="k">true</span> &gt;&gt;          <span class="c">% "this file is tagged"</span>
+<span class="k">/Lang</span>      (<span class="s">en-US</span>)                      <span class="c">% pronunciation, hyphenation</span>
+<span class="k">/Title</span>     (<span class="s">Photosynthesis: Week 9 Handout</span>)
+<span class="k">/ViewerPreferences</span> &lt;&lt; /DisplayDocTitle <span class="k">true</span> &gt;&gt;</pre>
+            <p>That last line is the one everybody misses. Without it the reader
+            announces the <em>filename</em>, <code class="inl">final_v3_REAL.pdf</code>,
+            instead of the title you carefully set.</p>
+          </div>
+          <div data-step hidden>
+            <h3>Read it back and check it</h3>
+            <p class="where">the test that actually matters</p>
+            <p>Writing a tagged PDF is easy to get subtly wrong, and nothing complains.
+            So every writer test does a round trip: generate the file, re-open it with
+            the PDF <em>reader</em>, rebuild the DocumentModel, and run the 15 rules on it.</p>
+            <p>If the file I just wrote does not pass my own checker, the test fails.
+            That is the only way I can honestly claim the structure survived the export.</p>
+          </div>
+        </div>
+      </div>
+    </div>`,
+  notes: ['This is the deepest technical slide. If the room is with you, take your time; if not, do steps 2, 3 and 5 only.',
+          'The DisplayDocTitle detail gets a laugh and is genuinely the most common real-world miss.',
+          'Round-trip testing is the thing I would most want another engineer to copy from this project.']
+},
+
+/* 17 --------------------------------------------------------------- */
+{
+  sec: 'Behind the scenes', title: 'What happens when you upload thirty decks',
+  html: `
+    <p class="eyebrow">03 &middot; Behind the scenes &middot; 5 of 6</p>
+    <h2>You drop in a folder of files</h2>
+    <p class="standfirst">The repair shop. Thirty decks at once, nothing uploaded anywhere,
+    and an answer to the only question that matters: which one do I open first?</p>
+    <div class="slide-body">
+      <div class="stepper" data-stepper>
+        <div class="steplist" role="tablist" aria-label="Pipeline steps">
+          <button type="button" role="tab" aria-selected="true"><span class="n">01</span>Handles, not bytes</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">02</span>What is this file, really?</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">03</span>Straight into a worker</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">04</span>A .pptx is a ZIP full of XML</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">05</span>The same fifteen rules</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">06</span>Ranked: start here</button>
+        </div>
+        <div class="steppanel" role="tabpanel" data-panels>
+          <div data-step>
+            <h3>Handles, not bytes</h3>
+            <p class="where">apps/author &middot; useWorkbenchFiles()</p>
+            <p>Dropping thirty decks does not load thirty decks into memory. What the
+            browser hands over is a <code class="inl">File</code> handle, which is a
+            reference to bytes still sitting on disk. Holding thirty of those costs
+            almost nothing.</p>
+            <p>The bytes are read only when they are needed: once to check the file,
+            again if you open it and we want its pictures, again if you apply a fix.</p>
+            <p>The cap is <b>30 files a batch</b>, and no file leaves the machine at any
+            point in this slide or the next.</p>
+          </div>
+          <div data-step hidden>
+            <h3>What is this file, really?</h3>
+            <p class="where">packages/formats &middot; sniffFormat()</p>
+            <p>The extension does not decide. The first few bytes do.</p>
+            <pre><span class="k">50 4B 03 04</span>  <span class="c">&rarr; a ZIP, so .pptx if the name agrees</span>
+<span class="k">25 50 44 46</span>  <span class="c">&rarr; %PDF</span>
+<span class="k">D0 CF 11 E0</span>  <span class="c">&rarr; OLE2, a legacy binary .ppt</span></pre>
+            <p>This is not paranoia. Faculty email each other a
+            <code class="inl">lecture.pptx</code> that is really a saved-as PDF, and that
+            is the common case rather than an attack.</p>
+            <p>So a renamed file is read as what it actually is, and it downloads as what
+            it actually is too. Each other outcome maps to one sentence saying what to do
+            next.</p>
+          </div>
+          <div data-step hidden>
+            <h3>Straight into a worker</h3>
+            <p class="where">apps/author &middot; readFile.worker.ts</p>
+            <p>Parsing, checking and writing all happen inside a web worker. That is a
+            real second thread, not just an <code class="inl">async</code> function, so a
+            50 MB deck never freezes the page.</p>
+            <p>The bytes are <b>transferred</b> rather than copied. Ownership moves to the
+            worker and nothing is duplicated.</p>
+            <pre>worker.<span class="k">postMessage</span>(request, [bytes]);   <span class="c">// the transfer list</span></pre>
+            <p>There is one worker, not one per file, so thirty decks queue through it.
+            A pool of three or four would be the obvious next improvement.</p>
+          </div>
+          <div data-step hidden>
+            <h3>A .pptx is a ZIP full of XML</h3>
+            <p class="where">packages/formats &middot; pptxToModel()</p>
+            <p>There is no conversion step, because there is nothing to convert. Rename
+            the file to <code class="inl">.zip</code>, unzip it, and the XML is already
+            there.</p>
+            <pre>ppt/presentation.xml          <span class="c">// slide order</span>
+ppt/slides/slide1.xml         <span class="c">// shapes, text, tables</span>
+ppt/slides/_rels/slide1.xml.rels
+ppt/media/image1.png
+docProps/core.xml             <span class="c">// dc:title lives here</span></pre>
+            <p>JSZip opens the container. fast-xml-parser reads each part and keeps the
+            shapes in the order PowerPoint wrote them, because that order <em>is</em> the
+            slide's reading order. Shape positions convert at 12 700 EMU to the point, so
+            a finding can be pointed at on the slide.</p>
+          </div>
+          <div data-step hidden>
+            <h3>The same fifteen rules</h3>
+            <p class="where">packages/core &middot; runAccessibilityChecks(model)</p>
+            <p>Every file becomes a <code class="inl">DocumentModel</code>. It is the same
+            shape the editor produces when you type, and the same shape the Google Docs
+            checker produces. Then the same fifteen rules run over it.</p>
+            <p>This is the whole point of the one-brain design. Nobody wrote a
+            "PowerPoint heading rule". A005 does not know it is looking at a deck.</p>
+          </div>
+          <div data-step hidden>
+            <h3>Ranked: start here</h3>
+            <p class="where">packages/core &middot; rankDocuments()</p>
+            <p>Thirty reports is not an answer. Someone with one afternoon needs to know
+            which file to open, so the batch is scored and sorted.</p>
+            <pre>priority = <span class="y">10</span> &times; errors + <span class="y">3</span> &times; warnings
+         + <span class="y">50</span> <span class="c">if A016 (untagged) or A017 (scan) is present</span></pre>
+            <p>That 50-point bonus is deliberate. An untagged PDF has very few findings,
+            because there is no structure to find fault with. It is also the file this
+            tool can help with least. Without the bonus it would sink to the bottom of the
+            list instead of rising to the top, where it belongs.</p>
+            <p>Ties break on errors, then warnings, then id, so the same batch always
+            ranks the same way whatever order the files finished parsing in.</p>
+          </div>
+        </div>
+      </div>
+    </div>`,
+  notes: ['If the demo has already run, this is the slide that explains what they just watched.',
+          'Step 2 is the audience-pleaser: the renamed-file problem is one everybody has had.',
+          'Step 6 is the honest-scope principle as arithmetic: the file we can help least with ranks first.']
+},
+
+/* 18 --------------------------------------------------------------- */
+{
+  sec: 'Behind the scenes', title: 'What happens when you apply a fix', cls: 'tight',
+  html: `
+    <p class="eyebrow">03 &middot; Behind the scenes &middot; 6 of 6</p>
+    <h2>You click <em>Apply fix</em></h2>
+    <p class="standfirst">Thirty characters of one slide change. Everything else in the deck
+    stays byte-for-byte as PowerPoint wrote it, and that is the hard part.</p>
+    <div class="slide-body">
+      <div class="stepper" data-stepper>
+        <div class="steplist" role="tablist" aria-label="Pipeline steps">
+          <button type="button" role="tab" aria-selected="true"><span class="n">01</span>Nothing moves until you click</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">02</span>Finding the thing again</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">03</span>The fix does not rebuild the file</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">04</span>When there is no title at all</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">05</span>Fixes we refuse to fake</button>
+          <button type="button" role="tab" aria-selected="false"><span class="n">06</span>The file exists before you download it</button>
+        </div>
+        <div class="steppanel" role="tabpanel" data-panels>
+          <div data-step>
+            <h3>Nothing moves until you click</h3>
+            <p class="where">the human-in-the-loop rule</p>
+            <p>No fix is ever written on the tool's own initiative. You see the finding,
+            you see the exact text that will be written, then you click. That is why
+            "Suggest with AI" is a separate button from "Apply".</p>
+            <p>The upload itself is never touched either. Every fix builds a <b>new
+            file</b> beside it, and ten steps of undo are kept, so there is no state you
+            cannot get back out of.</p>
+          </div>
+          <div data-step hidden>
+            <h3>Finding the thing again</h3>
+            <p class="where">sourceRef, the reader's note to the writer</p>
+            <p>The rules see a flat list of objects, not a file. So every node the reader
+            produces carries an address, and the writer reads that address back.</p>
+            <pre><span class="s">"ppt/slides/slide2.xml#5"</span>   <span class="c">// part path # shape id</span>
+<span class="s">"pdf:figure#page=1&amp;mcid=2"</span>  <span class="c">// the PDF equivalent</span></pre>
+            <p>That string is the only thread connecting a finding back to the bytes it
+            came from.</p>
+            <p>Shapes can nest. A picture inside a group sits inside the group's element
+            too, so the lookup takes the <em>smallest</em> shape containing that id.</p>
+          </div>
+          <div data-step hidden>
+            <h3>The fix does not rebuild the file</h3>
+            <p class="where">packages/formats &middot; xmlEdit.ts</p>
+            <p>Clicking Apply does not send a modified document back. It sends the
+            original bytes again, plus one small instruction.</p>
+            <pre>{ kind: <span class="s">"alt-text"</span>,
+  sourceRef: <span class="s">"ppt/slides/slide1.xml#5"</span>,
+  description: <span class="s">"Chloroplast cross-section showing the thylakoid stacks"</span> }</pre>
+            <p>The writer re-opens the zip and reads that slide <b>as a string</b>, not as
+            a parse tree. Reading uses a real XML parser; writing does not use one at all.</p>
+            <p>Rebuild the slide from the parsed model and serialise it, and any
+            serialiser rewrites namespaces, attribute order and self-closing tags across
+            the whole part. A one-attribute fix becomes a thousand-line diff that
+            PowerPoint has to be trusted to accept.</p>
+            <p>The goal is not to emit valid XML. The goal is a file PowerPoint opens
+            without offering to repair it.</p>
+          </div>
+          <div data-step hidden>
+            <h3>When there is no title at all</h3>
+            <p class="where">the case other checkers hand back to you</p>
+            <p>Filling an empty title placeholder is easy. A slide with <em>no title
+            placeholder</em> is the common case in real lecture decks, and it is exactly
+            what other tools can only tell you to fix by hand.</p>
+            <p>So one is inserted, first in the shape tree so it is read first, and parked
+            above the top edge of the slide.</p>
+            <pre>&lt;a:off x=<span class="s">"0"</span> y=<span class="s">"-1143000"</span>/&gt;   <span class="c">// 90 pt above the slide</span></pre>
+            <p>Screen readers and the Outline view read the title. The slide looks exactly
+            as the lecturer laid it out. And they are told that, in those words, because a
+            silent visual change would be a worse failure than the one we fixed.</p>
+          </div>
+          <div data-step hidden>
+            <h3>Fixes we refuse to fake</h3>
+            <p class="where">skipped, with a reason</p>
+            <p>Every write returns three lists: what was applied, what was
+            <b>skipped</b>, and notes the user should see. A fix that cannot be made is
+            reported, never guessed at.</p>
+            <pre>{ applied: <span class="y">4</span>,
+  skipped: [ { reason: <span class="s">"That image is no longer on the slide."</span> },
+             { reason: <span class="s">"That shape is not a table."</span> } ] }</pre>
+            <p>The sharpest case is a PDF with no structure tree. There is nowhere to put
+            alt text, so the answer is the true one: <em>this file needs full tagging or
+            OCR, so re-export it from the source.</em></p>
+            <p>A tool that quietly hands back a file that did less than it claimed is
+            worse than no tool.</p>
+          </div>
+          <div data-step hidden>
+            <h3>The file exists before you download it</h3>
+            <p class="where">the number you see is the file you would get</p>
+            <p>The fixed <code class="inl">.pptx</code> is created the moment you click
+            Apply, not when you click Download.</p>
+            <pre>applyPptxFixes(bytes, fixes)
+  &rarr; zip.generateAsync()          <span class="c">// the new file is born here</span>
+  &rarr; pptxToModel(result.bytes)    <span class="c">// re-read what we just wrote</span>
+  &rarr; runAccessibilityChecks(&hellip;)  <span class="c">// re-score it</span></pre>
+            <p>So the score is never a prediction. It comes from parsing the bytes you
+            would actually download. If a fix did not take, the number does not move.</p>
+            <p>Download is then a Blob and a link click, with no libraries involved at all.
+            The original is still sitting in the list, untouched.</p>
+          </div>
+        </div>
+      </div>
+    </div>`,
+  notes: ['Step 3 is the slide for the engineers. If one person remembers one thing, make it this.',
+          'Step 4 is the design-judgement slide: we chose not to change what the lecturer can see.',
+          'Step 6 closes the honesty loop: say out loud that the score is measured, not predicted.']
+},
+
+/* 19 --------------------------------------------------------------- */
+{
+  sec: 'What I built', title: 'The rule catalogue',
+  html: `
+    <p class="eyebrow">03 &middot; The rules</p>
+    <h2>Fifteen rules, and an honest label on each</h2>
+    <p class="standfirst">The colour says how much of each rule software can actually take off your hands.</p>
+    <div class="slide-body">
+      <div class="rulegrid">
+        <div class="rule auto"><b>A001</b>Document title missing</div>
+        <div class="rule ai"><b>A004</b>Image has no description</div>
+        <div class="rule ai"><b>A005</b>Image description is unhelpful</div>
+        <div class="rule manual"><b>A006</b>Heading levels skip</div>
+        <div class="rule manual"><b>A007</b>Reading order suspect</div>
+        <div class="rule ai"><b>A008</b>Slide has no title</div>
+        <div class="rule manual"><b>A009</b>Link text is not descriptive</div>
+        <div class="rule manual"><b>A010</b>Colour alone carries meaning</div>
+        <div class="rule auto"><b>A011</b>Table has no header cells</div>
+        <div class="rule manual"><b>A012</b>Contrast below threshold</div>
+        <div class="rule manual"><b>A013</b>Text in an image</div>
+        <div class="rule manual"><b>A014</b>Decorative image not marked</div>
+        <div class="rule auto"><b>A015</b>Document language not set</div>
+        <div class="rule auto"><b>A016</b>PDF is untagged</div>
+        <div class="rule manual"><b>A017</b>Pages are scanned images</div>
+      </div>
+      <div class="legend">
+        <span><i style="background:#2F7A3E"></i> <b>Auto</b>: one click, no judgement needed</span>
+        <span><i style="background:var(--blue)"></i> <b>AI-assisted</b>: drafts a suggestion, you approve or rewrite it</span>
+        <span><i style="background:var(--gray)"></i> <b>Manual</b>: flagged and explained, the fix is yours</span>
+      </div>
+      <div class="callout" style="margin-top:1.2em">
+        <span class="ic">${ic('alert')}</span>
+        <span><b>Two rules are retired, and that is a result too.</b>
+        A002 guessed that large bold text was a fake heading. It was wrong often enough
+        that people started ignoring the sidebar. That costs more than the rule ever
+        gained. A checker that cries wolf trains you not to look.</span>
+      </div>
+    </div>`,
+  notes: ['The retired rules are the slide to be proud of. Negative results are results.',
+          'Only four of fifteen are fully automatic. Say that number out loud - it sets up the human-in-the-loop section.']
+},
+
+/* 20 --------------------------------------------------------------- */
+{
+  sec: 'What I built', title: 'Live demo',
+  cls: 'ink',
+  html: `
+    <p class="eyebrow">03 &middot; Live</p>
+    <h2>Let me actually run it</h2>
+    <div class="slide-body">
+      <div class="cards c3">
+        <div class="card" style="background:#1E1E21;border-color:#2E2E32">
+          <span class="tag">Demo 1</span>
+          <h3 style="color:#fff">Drop in a real deck</h3>
+          <p style="color:#B9B6B4">A PowerPoint with an untitled slide, an undescribed
+          screenshot and a table whose first row only looks like a header. Watch the
+          issue list build and sort itself worst-first.</p>
+        </div>
+        <div class="card" style="background:#1E1E21;border-color:#2E2E32">
+          <span class="tag">Demo 2</span>
+          <h3 style="color:#fff">Fix three things, download it</h3>
+          <p style="color:#B9B6B4">Set the slide title. Draft a description with AI,
+          then rewrite it, because the draft does not know this is an exam. Promote the
+          header row. Download the repaired file and re-open it.</p>
+        </div>
+        <div class="card" style="background:#1E1E21;border-color:#2E2E32">
+          <span class="tag">Demo 3</span>
+          <h3 style="color:#fff">The split table</h3>
+          <p style="color:#B9B6B4">A PDF table running across two pages. Page two has no
+          headers of its own, so the tool offers to point its cells at page one's
+          headings instead of inventing a header row that is really data.</p>
+        </div>
+      </div>
+      <p style="margin-top:1.6em">
+        <a class="demolink" href="https://accessibility-workbench.nzenwatasinclair.workers.dev/workbench" target="_blank" rel="noopener">
+          ${ic('wrench','sm')} Open the Workbench
+        </a>
+        <span style="color:#8E8B89;font-size:.85em;margin-left:1em">or run it locally if the room's wifi is having a day</span>
+      </p>
+    </div>`,
+  notes: ['HAVE THE FILES ALREADY OPEN IN ANOTHER TAB. Do not upload live if you can avoid it.',
+          'If the network dies: localhost dev server, and if that dies, the recorded screenshots in docs/.',
+          'Demo 3 is the newest work and the one that shows judgement rather than automation.']
+},
+
+/* 21 --------------------------------------------------------------- */
+{
+  sec: 'Untagged PDFs', title: 'Section: The untagged PDF problem',
+  cls: 'divider cardinal',
+  html: `
+    <p class="num">04</p>
+    <h2>Looks accessible.<br>Isn&rsquo;t.</h2>
+    <p class="standfirst">The part of this talk I most want you to take back to your own work.
+    It is almost certainly happening to documents you produced this week.</p>`,
+  notes: ['This is the section the audience can act on tomorrow. Signal that.']
+},
+
+/* 22 --------------------------------------------------------------- */
+{
+  sec: 'Untagged PDFs', title: 'The trap',
+  html: `
+    <p class="eyebrow">04 &middot; The trap</p>
+    <h2>The document that passes every <em>human</em> review</h2>
+    <div class="slide-body">
+      <div class="cards c2">
+        <div class="card">
+          <span class="ic" style="color:#2F7A3E">${ic('check')}</span>
+          <h3>What you check before you post it</h3>
+          <p>Clear headings. Good contrast. Sensible font size. Captions under the
+          figures. A table of contents. Page numbers. It reads beautifully.</p>
+          <p>You are checking the <b>look layer</b>, carefully and in good faith.</p>
+        </div>
+        <div class="card" style="border-color:var(--cardinal)">
+          <span class="ic">${ic('alert')}</span>
+          <h3>What a screen reader finds</h3>
+          <p>No tags at all. So there are no headings to jump between, no alt text, no link
+          between a cell and its column, and no reading order. On a two-column page the
+          sentences come out interleaved from both columns.</p>
+          <p>The <b>meaning layer</b> was never written.</p>
+        </div>
+      </div>
+      <div class="callout" style="margin-top:1.3em">
+        <span class="ic">${ic('eye')}</span>
+        <span><b>There is no visual symptom.</b>
+        An untagged PDF and a perfectly tagged PDF can be pixel-for-pixel identical.
+        You cannot catch this by proofreading, and neither can your colleague, and
+        neither can your department chair. It takes a tool, or Acrobat's tag panel,
+        or a screen reader.</span>
+      </div>
+    </div>`,
+  notes: ['Say "pixel-for-pixel identical" slowly. That is the sentence that changes behaviour.',
+          'Invite them to test one of their own files after the talk - Acrobat: View > Show/Hide > Navigation Panes > Tags.']
+},
+
+/* 23 --------------------------------------------------------------- */
+{
+  sec: 'Untagged PDFs', title: 'Where untagged PDFs come from',
+  html: `
+    <p class="eyebrow">04 &middot; Sources</p>
+    <h2>Where untagged PDFs come from</h2>
+    <p class="standfirst">Pick one. The pattern is the same every time: the structure existed,
+    and the export step had no reason to carry it.</p>
+    <div class="slide-body">
+      <div class="srcgrid" role="tablist" aria-label="Source of the PDF">
+        <button class="srcbtn" type="button" role="tab" aria-selected="true" data-tab="tex">
+          ${ic('tex')}<b>LaTeX</b><span>pdflatex, Beamer</span><span class="verdict no">Untagged by default</span>
+        </button>
+        <button class="srcbtn" type="button" role="tab" aria-selected="false" data-tab="llm">
+          ${ic('bot')}<b>An LLM</b><span>"write me a report, as a PDF"</span><span class="verdict no">Untagged by default</span>
+        </button>
+        <button class="srcbtn" type="button" role="tab" aria-selected="false" data-tab="scan">
+          ${ic('scan')}<b>A scanner</b><span>the photocopier down the hall</span><span class="verdict no">Not even text</span>
+        </button>
+        <button class="srcbtn" type="button" role="tab" aria-selected="false" data-tab="office">
+          ${ic('doc')}<b>Word / PowerPoint</b><span>Save as PDF</span><span class="verdict yes">Usually tagged, conditionally</span>
+        </button>
+      </div>
+      <div class="panes">
+        <div class="pane" data-pane="tex">
+          <div class="cards c2">
+            <div class="card"><h3>What goes in</h3>
+              <p>LaTeX knows more about your document's structure than almost any other
+              tool. <code class="inl">\\section</code>, <code class="inl">\\caption</code>,
+              <code class="inl">tabular</code>, <code class="inl">\\label</code>. The semantics
+              are right there in the source.</p></div>
+            <div class="card" style="border-color:var(--cardinal)"><h3>What comes out</h3>
+              <p>A classic <code class="inl">pdflatex</code> run throws all of it away and writes
+              out letters at positions. The richest source of structure in academic
+              publishing produces, by default, a PDF with no structure at all.</p></div>
+          </div>
+        </div>
+        <div class="pane" data-pane="llm" hidden>
+          <div class="cards c2">
+            <div class="card"><h3>What goes in</h3>
+              <p>A model that produced clean Markdown: real heading levels, real lists,
+              real tables. The structure is perfect at that stage.</p></div>
+            <div class="card" style="border-color:var(--cardinal)"><h3>What comes out</h3>
+              <p>The PDF is usually rendered by a generic converter in a sandbox:
+              HTML to print, or a drawing library. Unless you explicitly asked for a
+              tagged, accessible PDF, nothing in that chain emits tags.</p></div>
+          </div>
+        </div>
+        <div class="pane" data-pane="scan" hidden>
+          <div class="cards c2">
+            <div class="card"><h3>What goes in</h3><p>Paper.</p></div>
+            <div class="card" style="border-color:var(--cardinal)"><h3>What comes out</h3>
+              <p>A photograph of paper. No tags, and no text either, so a screen reader
+              gets silence. OCR recovers the words but not the structure, and the error
+              rate lands on the reader. My checker flags this as A017 and refuses to
+              pretend it can repair it.</p></div>
+          </div>
+        </div>
+        <div class="pane" data-pane="office" hidden>
+          <div class="cards c2">
+            <div class="card"><h3>The good news</h3>
+              <p>Modern Word and PowerPoint do write tags on export, and they carry
+              headings, alt text and table headers through.</p></div>
+            <div class="card"><h3>The catch</h3>
+              <p>They can only export structure you actually used. Bold and big instead of
+              Heading 2 exports as bold and big. "Print to PDF" skips tagging entirely.
+              And on a Mac, some export paths are still worse than on Windows.</p></div>
+          </div>
+        </div>
+      </div>
+    </div>`,
+  notes: ['Click through all four. Office last, so the section ends on "it is fixable".',
+          'The scanner case is where I say plainly: my tool cannot fix this, and a tool that claimed it could would be lying.']
+},
+
+/* 24 --------------------------------------------------------------- */
+{
+  sec: 'Untagged PDFs', title: 'LaTeX: the fix exists',
+  cls: 'tight',
+  html: `
+    <p class="eyebrow">04 &middot; LaTeX</p>
+    <h2>LaTeX: the fix exists, and it is two lines</h2>
+    <p class="standfirst">The most actionable slide in the talk, for anyone here who writes
+    papers, theses or lecture notes in TeX.</p>
+    <div class="slide-body">
+      <div class="cards c2">
+        <div class="card">
+          <span class="tag">What most of us still run</span>
+          <h3>Untagged</h3>
+          <pre style="font-size:.84em">\\documentclass{article}
+\\begin{document}
+\\section{Results}
+&hellip;</pre>
+          <p>Compiles. Looks perfect. Ships a PDF with no meaning layer and no warning.</p>
+        </div>
+        <div class="card" style="border-color:var(--cardinal)">
+          <span class="tag">What to run instead</span>
+          <h3>Tagged</h3>
+          <pre style="font-size:.84em"><span class="y">\\DocumentMetadata{</span>
+  <span class="k">lang</span>        = en-US,
+  <span class="k">pdfstandard</span> = ua-2,
+  <span class="k">testphase</span>   = {phase-III,table}
+<span class="y">}</span>
+\\documentclass{article}</pre>
+          <p>Goes <b>above</b> <code class="inl">\\documentclass</code>. The LaTeX kernel then
+          emits the structure tree, the language and PDF/UA metadata for you.</p>
+        </div>
+      </div>
+      <div class="cards c2" style="margin-top:1.1em">
+        <div class="callout" style="background:var(--sky)">
+          <span class="ic">${ic('tex')}</span>
+          <span><b>Beamer is not the answer yet.</b> It does not produce tagged output.
+          The LaTeX Project's <code class="inl">ltx-talk</code> is the tagged, accessible
+          presentation class: experimental, needs a recent LuaTeX, but the right direction.
+          <code class="inl">tagpdf</code> is the underlying package.</span>
+        </div>
+        <div class="callout">
+          <span class="ic">${ic('alert')}</span>
+          <span><b>Caveats, honestly.</b> It needs a recent TeX Live, and package support is
+          uneven. A package that draws its own output can still leave untagged regions.
+          Tagging gives you structure, not alt text, so the figure descriptions are still yours.</span>
+        </div>
+      </div>
+    </div>
+    <p class="footnote">tagging-project.latex-project.org &middot; <code>tagpdf</code> and <code>ltx-talk</code> on CTAN. Check the option names against the docs for your TeX Live release.</p>`,
+  notes: ['Tell them to copy the right-hand block. This is the single most useful thing a TeX-writing audience can leave with.',
+          'Be straight that ltx-talk is experimental - do not oversell it.',
+          'My own research report was Beamer, then a LaTeX article. I am moving it to this.']
+},
+
+/* 25 --------------------------------------------------------------- */
+{
+  sec: 'Untagged PDFs', title: 'AI-generated documents',
+  html: `
+    <p class="eyebrow">04 &middot; A newer source of the same problem</p>
+    <h2>Ask an AI for a PDF, get an <em>untagged</em> PDF</h2>
+    <div class="slide-body">
+      <div class="cards c3">
+        <div class="card">
+          <span class="ic">${ic('bot')}</span>
+          <span class="tag">Step 1</span>
+          <h3>The model gets it right</h3>
+          <p>Ask for a syllabus or a handout and you get genuinely well-structured
+          Markdown: heading levels, lists, tables. The semantics are clean.</p>
+        </div>
+        <div class="card" style="border-color:var(--cardinal)">
+          <span class="ic">${ic('download')}</span>
+          <span class="tag">Step 2</span>
+          <h3>The export drops it</h3>
+          <p>"Give me that as a PDF" hands the text to a generic renderer whose job is to
+          make it look right. Nothing in that chain is asked to write tags, so it does not.</p>
+        </div>
+        <div class="card">
+          <span class="ic">${ic('people')}</span>
+          <span class="tag">Step 3</span>
+          <h3>Nobody notices</h3>
+          <p>The file looks excellent, better than what the person would have
+          made by hand. It goes straight onto the LMS. The look layer has never been
+          more convincing, and the meaning layer has never been emptier.</p>
+        </div>
+      </div>
+      <div class="cards c2" style="margin-top:1.2em">
+        <div class="callout" style="background:var(--gold)">
+          <span class="ic">${ic('spark')}</span>
+          <span><b>What to do today:</b> ask for it. "Produce a tagged, accessible PDF
+          with headings, alt text and table headers" changes the output in most tools.
+          Or ask for the <code class="inl">.docx</code> and export that yourself.
+          Office writes tags.</span>
+        </div>
+        <div class="callout" style="background:var(--leaf)">
+          <span class="ic">${ic('search')}</span>
+          <span><b>And a research question I want to put on the table:</b>
+          as AI becomes a normal way to produce course material, is the average
+          accessibility of university documents quietly getting <em>worse</em>
+          while looking better than ever? That is measurable. Nobody has measured it.</span>
+        </div>
+      </div>
+    </div>`,
+  notes: ['This is my proposed side study. Pitch it as an invitation - someone in this room may want to run it.',
+          'Method sketch if asked: sample LMS documents by upload date, run the six Kumar & Wang criteria, look for a trend break around 2023.',
+          'Be fair to the AI tools: several will produce tagged output if asked. The default is the problem, not the capability.']
+},
+
+/* 26 --------------------------------------------------------------- */
+{
+  sec: 'Untagged PDFs', title: 'What I am building now',
+  html: `
+    <p class="eyebrow">04 &middot; Current work</p>
+    <h2>So: can we add the meaning layer <em>afterwards</em>?</h2>
+    <p class="standfirst">That is what I am working on now. It is harder than writing a tagged
+    PDF from scratch, because the structure has to be guessed rather than known.</p>
+    <div class="slide-body">
+      <div class="cards c3">
+        <div class="card">
+          <span class="ic" style="color:#2F7A3E">${ic('check')}</span>
+          <h3>Working today</h3>
+          <p>On an <b>already-tagged</b> PDF: set the document title and language,
+          write alt text into a <code class="inl">/Figure</code>, promote a row to
+          <code class="inl">/TH</code>, and associate a continued table's cells with headers
+          on an earlier page. Verified by round trip.</p>
+        </div>
+        <div class="card" style="border-color:var(--cardinal)">
+          <span class="ic">${ic('cpu')}</span>
+          <h3>In progress</h3>
+          <p>Building a structure tree where there is none. Group letters into lines and
+          lines into blocks, guess headings from size and spacing, find tables from ruling
+          lines and alignment, then write a real <code class="inl">/StructTreeRoot</code>.</p>
+        </div>
+        <div class="card">
+          <span class="ic">${ic('alert')}</span>
+          <h3>Where I will stop</h3>
+          <p>A guess is still a guess. A wrong heading level or an invented table is worse
+          than an honest "untagged", because it looks repaired. So the plan is to propose
+          and confirm, never to tag silently.</p>
+        </div>
+      </div>
+      <div class="callout" style="margin-top:1.3em">
+        <span class="ic">${ic('lock')}</span>
+        <span><b>The principle the whole project runs on:</b>
+        never claim a file is compliant. Report what was checked, what was fixed, and
+        what a human still has to look at. A tool that overstates its results does more
+        damage than one that does less.</span>
+      </div>
+    </div>`,
+  notes: ['This answers "so is this solved?" - no, and here is exactly the boundary.',
+          'The propose-and-confirm stance is the same argument as the exam alt text slide. Call back to it.']
+},
+
+/* 27 --------------------------------------------------------------- */
+{
+  sec: 'Research', title: 'Section: The research',
+  cls: 'divider cardinal',
+  html: `
+    <p class="num">05</p>
+    <h2>The research</h2>
+    <p class="standfirst">How a conversation changed the question I was asking,
+    and how I plan to find out whether any of this actually helps.</p>
+  `,
+  notes: ['Shift register: from engineering back to research.']
+},
+
+/* 28 --------------------------------------------------------------- */
+{
+  sec: 'Research', title: 'A conversation changed the question',
+  html: `
+    <p class="eyebrow">05 &middot; The pivot</p>
+    <h2>A conversation changed the question</h2>
+    <div class="slide-body">
+      <div class="cards c2" style="align-items:start">
+        <div>
+          <p class="bigquote" style="font-size:1.9em">Faculty do not mostly need a better
+          way to write <b>new</b> documents. They need help with the <b>four hundred</b> they
+          already have.</p>
+          <p style="margin-top:1.2em;color:var(--gray);font-size:.92em">
+          Paraphrasing a conversation with Carlos Lopez-Mercado,<br>Ball State digital accessibility</p>
+        </div>
+        <div class="cards" style="gap:.8em">
+          <div class="card"><span class="tag">What I had built</span>
+            <h3>Prevention</h3>
+            <p>An editor that refuses to produce an inaccessible document. Elegant,
+            and it helps with every document written from today onward.</p></div>
+          <div class="card" style="border-color:var(--cardinal)"><span class="tag">What was actually needed</span>
+            <h3>Triage</h3>
+            <p>Which of these four hundred files hurts students most? Which repairs are
+            cheap? What do I do first on a Tuesday afternoon with ninety minutes?</p></div>
+          <div class="callout" style="background:var(--sky)">
+            <span class="ic">${ic('people')}</span>
+            <span>Prevention was not wrong. It was <b>incomplete</b>, and it solved the
+            half of the problem that was not on fire.</span>
+          </div>
+        </div>
+      </div>
+    </div>`,
+  notes: ['Tell this honestly as a redirection, not a failure. It is the most useful thing that happened all semester.',
+          'Credit Carlos by name, and Darren Denham for the "faculty need to understand why" feedback.']
+},
+
+/* 29 --------------------------------------------------------------- */
+{
+  sec: 'Research', title: 'The current research question',
+  cls: 'ink',
+  html: `
+    <p class="eyebrow">05 &middot; The question</p>
+    <div class="slide-body">
+      <p class="bigquote" style="color:#fff;font-size:2.5em;max-width:24em">
+        How can accessibility tools help university faculty efficiently
+        <b>identify</b>, <b>prioritise</b> and <b>remediate</b> accessibility barriers in large
+        educational documents, while preserving their <b>instructional intent</b>?
+      </p>
+      <dl class="kv" style="margin-top:2.4em;color:#DAD8D6">
+        <dt>Was</dt><dd style="color:#B9B6B4">Does enforcing structure at authoring time beat Word-authored PDFs?</dd>
+        <dt>Now</dt><dd style="color:#fff">Does this workflow let a real instructor fix real documents faster, better, and with the meaning intact?</dd>
+      </dl>
+    </div>`,
+  notes: ['Read the question aloud, in full, once. It is the thesis of the semester.',
+          'The four verbs map exactly onto the three tools and the human-review principle.']
+},
+
+/* 30 --------------------------------------------------------------- */
+{
+  sec: 'Research', title: 'How I would evaluate it',
+  html: `
+    <p class="eyebrow">05 &middot; Evaluation</p>
+    <h2>How I would find out if it works</h2>
+    <p class="standfirst">Proposed, not run. Sample size, recruitment and analysis are not
+    settled, and institutional review comes before any of it.</p>
+    <div class="slide-body">
+      <div class="cards c4">
+        <div class="card"><span class="ic">${ic('check')}</span><h3>Quality</h3>
+          <p>Pass or fail on each issue, barriers left unresolved, expert review and
+          screen reader task checks. Not a single score.</p></div>
+        <div class="card"><span class="ic">${ic('keyboard')}</span><h3>Effort</h3>
+          <p>Time to complete, number of actions, how many issues are still open
+          when the instructor stops.</p></div>
+        <div class="card"><span class="ic">${ic('people')}</span><h3>Understanding</h3>
+          <p>Can the instructor explain <em>why</em> the fix helps a student? If not, the
+          tool taught them nothing and next semester repeats.</p></div>
+        <div class="card" style="border-color:var(--cardinal)"><span class="ic">${ic('spark')}</span><h3>Intent preserved</h3>
+          <p>Does the instructor agree the repaired document still teaches,
+          and still assesses, what it did before?</p></div>
+      </div>
+      <div class="callout" style="margin-top:1.3em">
+        <span class="ic">${ic('alert')}</span>
+        <span><b>The trap I most want to avoid.</b>
+        Optimising for a checker score is easy and nearly meaningless. My own week-4
+        experiment went from 3 failures to 0 in Acrobat, on a document that still had
+        real problems a person would hit. Zero failures is a starting point, not a finding.</span>
+      </div>
+    </div>`,
+  notes: ['The 3-to-0 anecdote is from my own data. Use it; it inoculates against score-chasing.',
+          'Flag IRB explicitly - it signals the research is being done properly.']
+},
+
+/* 31 --------------------------------------------------------------- */
+{
+  sec: 'Research', title: 'Tools should teach',
+  html: `
+    <p class="eyebrow">06 &middot; Design principle</p>
+    <h2>Tools should teach, not just flag</h2>
+    <div class="slide-body">
+      <div class="cards c2">
+        <div class="readout">
+          <span class="dim">&gt; a typical checker</span><br><br>
+          <span class="bad">ERROR: Figure 3 missing /Alt</span><br>
+          <span class="bad">ERROR: Table 2 missing TH</span><br>
+          <span class="bad">ERROR: Document title not set</span><br><br>
+          <span class="dim">3 errors. Fix them.</span>
+        </div>
+        <div class="cards" style="gap:.7em">
+          <div class="card"><span class="tag">The why</span>
+            <h3>What breaks for whom</h3>
+            <p>"A student using a screen reader will hear only the word <em>graphic</em>
+            here, and this figure carries the comparison the question depends on."</p></div>
+          <div class="card"><span class="tag">The how</span>
+            <h3>A concrete repair</h3>
+            <p>A draft description, in the box, editable, with the cursor already in it.</p></div>
+          <div class="card" style="border-color:var(--cardinal)"><span class="tag">The judgement</span>
+            <h3>A question, when it is yours to answer</h3>
+            <p>"Is this figure being taught or tested?" The right answer
+            differs, and the tool genuinely does not know.</p></div>
+        </div>
+      </div>
+    </div>`,
+  notes: ['Darren Denham\'s feedback drove this slide: faculty need to understand why, not just how.',
+          'The deeper point: a tool that only flags creates dependence. A tool that explains creates capability.']
+},
+
+/* 32 --------------------------------------------------------------- */
+{
+  sec: 'Close', title: 'Accessibility is a design decision',
+  cls: 'cardinal',
+  html: `
+    <p class="eyebrow">07 &middot; In closing</p>
+    <h2>Accessibility is a <em style="color:var(--gold)">design decision</em>,<br>not a final inspection</h2>
+    <div class="slide-body">
+      <div class="cards c3" style="margin-top:1em">
+        <div class="card" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22);box-shadow:none">
+          <h3 style="color:#fff">Prevent what can be prevented</h3>
+          <p style="color:rgba(255,255,255,.95)">Structure belongs in the authoring tool,
+          where it is free. Every hour spent there is a day not spent in Acrobat.</p>
+        </div>
+        <div class="card" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22);box-shadow:none">
+          <h3 style="color:#fff">Support what already exists</h3>
+          <p style="color:rgba(255,255,255,.95)">The back catalogue is the real workload.
+          Make repair prioritised, explainable and quick, or it will not happen.</p>
+        </div>
+        <div class="card" style="background:var(--gold);border-color:var(--gold);box-shadow:none">
+          <h3 style="color:#1a1a1a">Keep people at the centre</h3>
+          <p style="color:#222">A document is accessible when someone can actually use it,
+          not when a checker reports zero errors.</p>
+        </div>
+      </div>
+      <p style="margin-top:2em;font-size:1.1em;max-width:40em;color:rgba(255,255,255,.95)">
+        The two layers again: the look layer is what we are all trained to check.
+        The meaning layer is what decides whether a student gets the same material as
+        everybody else. Only one of them is visible, and it is the wrong one.
+      </p>
+    </div>`,
+  notes: ['Land the two-layer callback. Then stop talking and go to questions.',
+          'Do not add new information here.']
+},
+
+/* 33 --------------------------------------------------------------- */
+{
+  sec: 'Close', title: 'Questions for you',
+  html: `
+    <p class="eyebrow">08 &middot; Over to you</p>
+    <h2>Three questions I would like <em>your</em> answer to</h2>
+    <div class="slide-body">
+      <div class="cards c3">
+        <div class="card"><span class="ic">${ic('people')}</span><span class="tag">Faculty and staff</span>
+          <h3>Which accessibility task eats the most of your time?</h3>
+          <p>If I could automate exactly one thing for you, what should it be?</p></div>
+        <div class="card"><span class="ic">${ic('code')}</span><span class="tag">Developers</span>
+          <h3>Where is the line between software and judgement?</h3>
+          <p>Which of these errors should a tool just fix, and which should it never
+          touch without asking?</p></div>
+        <div class="card"><span class="ic">${ic('search')}</span><span class="tag">Students</span>
+          <h3>What would make course material easier to get through?</h3>
+          <p>Especially if you have ever fought with a PDF on a phone, a screen reader
+          or a slow connection.</p></div>
+      </div>
+      <div class="callout" style="margin-top:1.4em;background:var(--sky)">
+        <span class="ic">${ic('wrench')}</span>
+        <span><b>Bring me a file.</b> If you have a document you are not sure about,
+        I will run it through the tool and tell you honestly what it finds,
+        including when the answer is "this needs a person, not a program".</span>
+      </div>
+    </div>`,
+  notes: ['Ask the first question and then be quiet. Count to five in your head.',
+          'The "bring me a file" offer reliably starts conversations and gets you test corpus.']
+},
+
+/* 34 --------------------------------------------------------------- */
+{
+  sec: 'Close', title: 'References and notes',
+  html: `
+    <p class="eyebrow">References</p>
+    <h2>Sources and further reading</h2>
+    <div class="slide-body">
+      <div class="cards c2">
+        <div class="cards" style="gap:.7em">
+          <div class="card"><span class="tag">The 3.2% study</span>
+            <h3>Kumar &amp; Wang (2024)</h3>
+            <p>"Uncovering the New Accessibility Crisis in Scholarly PDFs." ACM ASSETS 2024.</p></div>
+          <div class="card"><span class="tag">Standards</span>
+            <h3>WCAG 2.2 &middot; ADA Title II &middot; PDF/UA</h3>
+            <p>w3.org/TR/WCAG22 &middot; ada.gov web rule &middot; ISO 32000-2:2020 and ISO 14289.</p></div>
+          <div class="card"><span class="tag">LaTeX</span>
+            <h3>Tagged PDF Project</h3>
+            <p>tagging-project.latex-project.org &middot; <code class="inl">tagpdf</code> and
+            <code class="inl">ltx-talk</code> on CTAN.</p></div>
+        </div>
+        <div class="cards" style="gap:.7em">
+          <div class="card"><span class="tag">Ball State</span>
+            <h3>Digital Accessibility</h3>
+            <p>BSU Digital Accessibility resources and the academic readiness
+            announcement. YuJa Panorama scoring model documentation.</p></div>
+          <div class="card" style="border-color:var(--cardinal)"><span class="tag">This deck</span>
+            <h3>Built to its own standard</h3>
+            <p>One HTML file, no network required. Every control is a real button,
+            reachable by <kbd style="background:#F1EDEB;border-color:var(--rule);color:var(--ink)">Tab</kbd>;
+            slide changes are announced to a screen reader; nothing relies on colour alone;
+            all type and interface colours clear WCAG AA against their background.
+            Press <kbd style="background:#F1EDEB;border-color:var(--rule);color:var(--ink)">?</kbd> for the keys.</p></div>
+          <div class="card"><span class="tag">Thanks</span>
+            <h3>Dr. Jay Bagga &middot; Carlos Lopez-Mercado &middot; Darren Denham</h3>
+            <p>And to everyone who is about to hand me a broken PDF.</p></div>
+        </div>
+      </div>
+    </div>
+    <p class="footnote">Sinclair Nzenwata &middot; CS 499 independent study &middot; Ball State University &middot; 30 November 2026</p>`,
+  notes: ['Leave this up during questions.',
+          'The "built to its own standard" card is a deliberate flex and an invitation to test it. Someone will.']
+}
+
+];
+
+// ---------------------------------------------------------------------
+// Deck engine. Nothing here is clever; it is deliberately small so that
+// it cannot fail five minutes before a talk.
+// ---------------------------------------------------------------------
+const $  = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+const host   = $('#slides');
+const live   = $('#live');
+const grid   = $('#grid');
+const gridov = $('#gridov');
+const helpov = $('#helpov');
+const notes  = $('#notes');
+const notesB = $('#notesbody');
+
+let cur = 0;
+let notesOpen = false;
+
+/* ---- build the slides once ---------------------------------------- */
+SLIDES.forEach((s, i) => {
+  const el = document.createElement('section');
+  el.className = 'slide ' + (s.cls || '');
+  el.id = 'slide-' + (i + 1);
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-roledescription', 'slide');
+  el.setAttribute('aria-label', (i + 1) + ' of ' + SLIDES.length + ': ' + s.title);
+  el.hidden = true;
+  el.innerHTML = s.html;
+  $$('[data-stepper]', el).forEach((w, k) => {
+    const panel = $('[data-panels]', w);
+    const pid = 'panel-' + (i + 1) + '-' + k;
+    panel.id = pid;
+    $$('.steplist button', w).forEach((b, j) => {
+      b.id = pid + '-tab-' + j;
+      b.setAttribute('aria-controls', pid);
+    });
+    panel.setAttribute('aria-labelledby', pid + '-tab-0');
+  });
+  host.appendChild(el);
+
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.innerHTML = '<b>' + String(i + 1).padStart(2, '0') + '</b>' + s.title;
+  b.addEventListener('click', () => { closeOverlays(); go(i); });
+  grid.appendChild(b);
+});
+$('#ctot').textContent = SLIDES.length;
+
+/* ---- navigation ---------------------------------------------------- */
+function go(n) {
+  n = Math.max(0, Math.min(SLIDES.length - 1, n));
+  const slides = $$('.slide', host);
+  slides[cur].hidden = true;
+  cur = n;
+  const el = slides[cur];
+  el.hidden = false;
+
+  $('#railtop').classList.toggle('on-dark', el.classList.contains('cardinal') || el.classList.contains('ink'));
+  $('#cnum').textContent = cur + 1;
+  $('#progress i').style.width = ((cur + 1) / SLIDES.length * 100) + '%';
+  $$('#grid button').forEach((b, i) => b.classList.toggle('cur', i === cur));
+  live.textContent = 'Slide ' + (cur + 1) + ' of ' + SLIDES.length + ': ' + SLIDES[cur].title;
+
+  renderNotes();
+  animate(el);
+  try { history.replaceState(null, '', '#' + (cur + 1)); } catch (e) {}
+}
+const next = () => go(cur + 1);
+const prev = () => go(cur - 1);
+
+function renderNotes() {
+  const n = SLIDES[cur].notes || [];
+  notesB.innerHTML = n.length ? '<ul><li>' + n.join('</li><li>') + '</li></ul>'
+                              : '<p>No notes for this slide.</p>';
+}
+
+function closeOverlays() {
+  gridov.hidden = true;
+  helpov.hidden = true;
+}
+
+/* ---- per-slide entrance work (counters, bars, dates) --------------- */
+function animate(el) {
+  $$('[data-count]', el).forEach(n => {
+    const to = parseFloat(n.dataset.count);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { n.textContent = to + '%'; return; }
+    const dur = 900;
+    let t0 = null;
+    const token = (n._tok = (n._tok || 0) + 1);
+    requestAnimationFrame(function tick(t) {
+      if (n._tok !== token) return;          // a newer run owns this element
+      if (t0 === null) t0 = t;
+      const p = Math.max(0, Math.min(1, (t - t0) / dur));
+      n.textContent = (to * (1 - Math.pow(1 - p, 3))).toFixed(1) + '%';
+      if (p < 1) requestAnimationFrame(tick);
+    });
+  });
+  $$('.bar i[data-w]', el).forEach(b => {
+    b.style.width = '0%';
+    requestAnimationFrame(() => { b.style.width = b.dataset.w + '%'; });
+  });
+  if ($('#tl', el)) fillTimeline(el);
+}
+
+function fillTimeline(el) {
+  const today = new Date();
+  const days = d => Math.max(0, Math.ceil((new Date(d) - today) / 86400000));
+  const d1 = $('#d1', el), d2 = $('#d2', el);
+  if (d1) d1.textContent = days('2027-01-04');
+  if (d2) d2.textContent = days('2027-04-26');
+  const fill = $('#tlfill', el);
+  if (fill) requestAnimationFrame(() => { fill.style.width = '8%'; fill.style.transition = 'width .8s ease'; });
+}
+
+/* ---- tab / switch widgets ------------------------------------------ */
+host.addEventListener('click', e => {
+  const btn = e.target.closest('[data-tab]');
+  if (btn) return selectTab(btn);
+  const cell = e.target.closest('.cellbtn');
+  if (cell) return probeCell(cell);
+  const step = e.target.closest('.steplist button');
+  if (step) return selectStep(step);
+});
+
+function selectTab(btn) {
+  const group = btn.closest('[role="tablist"], .switch, .srcgrid');
+  const slide = btn.closest('.slide');
+  $$('[data-tab]', group).forEach(b => {
+    const on = b === btn;
+    if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String(on));
+    if (b.hasAttribute('aria-selected')) b.setAttribute('aria-selected', String(on));
+  });
+  const panes = $('.panes', slide);
+  if (panes) {
+    $$('.pane', panes).forEach(p => { p.hidden = p.dataset.pane !== btn.dataset.tab; });
+  }
+  // the table slide has a mode switch and no panes: re-announce the open cell
+  const out = $('#cellout', slide);
+  if (out && !panes) {
+    const open = $('.cellbtn[aria-current="true"]', slide);
+    if (open) probeCell(open); else resetProbe(out);
+  }
+}
+
+function headersOn(slide) {
+  const b = $('.switch [data-tab="with"]', slide);
+  return !!b && b.getAttribute('aria-pressed') === 'true';
+}
+function resetProbe(out) {
+  out.innerHTML = '<span class="dim">&gt; pick a score on the left</span>';
+}
+
+function probeCell(cell) {
+  const slide = cell.closest('.slide');
+  const out = $('#cellout', slide);
+  $$('.cellbtn', slide).forEach(b => b.setAttribute('aria-current', String(b === cell)));
+  const v = cell.dataset.v, col = cell.dataset.col, row = cell.dataset.row;
+  if (headersOn(slide)) {
+    out.innerHTML =
+      '<span class="dim">&gt; cells tagged TD, first row tagged TH</span><br><br>' +
+      '<span class="sr">"' + row + '. ' + col + '. ' + v + '."</span><br><br>' +
+      '<span class="ok">The reader can also say which column you are in at any time,' +
+      ' and a student can navigate the table cell by cell without losing the thread.</span>';
+  } else {
+    out.innerHTML =
+      '<span class="dim">&gt; every cell tagged TD, header row only looks bold</span><br><br>' +
+      '<span class="bad">"' + v + '."</span><br><br>' +
+      '<span class="dim">That is the whole announcement. ' + v + ' of what, for whom?' +
+      ' The reader would have to count columns by hand, from the top of the table,' +
+      ' remembering the order.</span>';
+  }
+}
+
+/* ---- stepper -------------------------------------------------------- */
+function selectStep(btn) {
+  const wrap = btn.closest('[data-stepper]');
+  const btns = $$('.steplist button', wrap);
+  const i = btns.indexOf(btn);
+  btns.forEach((b, j) => b.setAttribute('aria-selected', String(j === i)));
+  $$('[data-step]', wrap).forEach((p, j) => { p.hidden = j !== i; });
+  const panel = $('[data-panels]', wrap);
+  if (panel) panel.setAttribute('aria-labelledby', btn.id);
+}
+
+host.addEventListener('keydown', e => {
+  const btn = e.target.closest('.steplist button, [role="tab"][data-tab]');
+  if (!btn) return;
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const list = btn.closest('[data-stepper], [role="tablist"]');
+  if (!list) return;
+  const btns = $$('.steplist button, [role="tab"][data-tab]', list);
+  const i = btns.indexOf(btn);
+  const d = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : -1;
+  const n = btns[(i + d + btns.length) % btns.length];
+  e.preventDefault();
+  e.stopPropagation();
+  n.focus();
+  n.click();
+});
+
+/* ---- talk timer ----------------------------------------------------- */
+const tEl = $('#timer');
+let tStart = null, tAcc = 0, tInt = null;
+function tShow() {
+  const ms = tAcc + (tStart ? Date.now() - tStart : 0);
+  const s = Math.floor(ms / 1000);
+  tEl.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+function tToggle() {
+  if (tStart) { tAcc += Date.now() - tStart; tStart = null; clearInterval(tInt); tInt = null; }
+  else { tStart = Date.now(); tInt = setInterval(tShow, 500); }
+  tEl.dataset.running = String(!!tStart);
+  tShow();
+}
+function tReset() {
+  tStart = null; tAcc = 0; clearInterval(tInt); tInt = null;
+  tEl.dataset.running = 'false'; tShow();
+}
+tEl.addEventListener('click', tToggle);
+
+/* ---- keyboard ------------------------------------------------------- */
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+
+  if (k === 'Escape') { closeOverlays(); return; }
+  if (k === '?' || (k === '/' && e.shiftKey)) {
+    e.preventDefault();
+    const open = !helpov.hidden; closeOverlays(); helpov.hidden = open; return;
+  }
+  if (k === 'o' || k === 'O') {
+    e.preventDefault();
+    const open = !gridov.hidden; closeOverlays(); gridov.hidden = open;
+    if (!gridov.hidden) $$('#grid button')[cur].focus();
+    return;
+  }
+  if (k === 'n' || k === 'N') { e.preventDefault(); notesOpen = !notesOpen; notes.hidden = !notesOpen; return; }
+  if (k === 'T') { e.preventDefault(); tReset(); return; }
+  if (k === 't') { e.preventDefault(); tToggle(); return; }
+  if (k === 'f' || k === 'F') {
+    e.preventDefault();
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+    return;
+  }
+
+  // Do not hijack the arrow keys while the focus is inside a widget;
+  // the widget handler above already claimed them.
+  const inWidget = document.activeElement &&
+    document.activeElement.closest('.steplist, [role="tablist"], .cellbtn');
+
+  if ((k === 'ArrowRight' || k === 'PageDown') && !inWidget) { e.preventDefault(); next(); }
+  else if (k === ' ' && !(document.activeElement && document.activeElement.tagName === 'BUTTON')) { e.preventDefault(); next(); }
+  else if ((k === 'ArrowLeft' || k === 'PageUp') && !inWidget) { e.preventDefault(); prev(); }
+  else if (k === 'Home') { e.preventDefault(); go(0); }
+  else if (k === 'End') { e.preventDefault(); go(SLIDES.length - 1); }
+});
+
+$('#bnext').addEventListener('click', next);
+$('#bprev').addEventListener('click', prev);
+$('#bgrid').addEventListener('click', () => {
+  const open = !gridov.hidden; closeOverlays(); gridov.hidden = open;
+  if (!gridov.hidden) $$('#grid button')[cur].focus();
+});
+
+/* ---- go ------------------------------------------------------------- */
+const fromHash = parseInt((location.hash || '').slice(1), 10);
+go(Number.isFinite(fromHash) && fromHash > 0 ? fromHash - 1 : 0);
+tShow();
+
+</script>
+</body>
+</html>

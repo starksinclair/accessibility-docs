@@ -321,13 +321,31 @@ function checkTables(document: DocumentModel): AccessibilityIssue[] {
     const hasHeader = node.rows.some((row) =>
       row.cells.some((cell) => cell.header)
     );
-    if (!hasHeader) {
+    // A cell can name its header instead of sitting under one, which is how a
+    // table split across pages keeps its headings (FR-5.12). A fragment whose
+    // cells are all associated has headers, even with no header row of its own.
+    const cellsNameTheirHeaders =
+      node.rows.length > 0 &&
+      node.rows.every((row) =>
+        row.cells.every((cell) => (cell.headers?.length ?? 0) > 0)
+      );
+    const continuation = node.continuation;
+
+    if (!hasHeader && !cellsNameTheirHeaders && !continuation?.sameTable) {
       issues.push(
-        issue("A011", "Table has no header cells.", {
-          help: "Mark the first row (or row/column labels) as header cells so relationships are clear.",
-          nodeIndex,
-          node,
-        })
+        issue(
+          "A011",
+          continuation
+            ? `Table has no header cells: it continues the table on page ${continuation.startsOnPage}, but nothing connects its cells to that table's headings.`
+            : "Table has no header cells.",
+          {
+            help: continuation
+              ? `Associate these cells with the header row on page ${continuation.startsOnPage}, so a screen reader still announces the column each value belongs to.`
+              : "Mark the first row (or row/column labels) as header cells so relationships are clear.",
+            nodeIndex,
+            node,
+          }
+        )
       );
     }
 

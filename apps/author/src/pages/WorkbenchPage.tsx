@@ -104,12 +104,27 @@ export function WorkbenchPage() {
     (file) => file.id === openFileId && file.status === "ready"
   );
   const pdfBytes = usePdfBytes(openFile ?? null);
+  const viewingFile = Boolean(openFile?.model && openFile.report);
 
   // The open file's images are read on demand, so a batch of 30 decks does not
   // hold every picture in memory (FR-8.3).
   useEffect(() => {
     void loadMedia(openFile ? openFile.id : null);
   }, [loadMedia, openFile]);
+
+  /**
+   * Leave the document viewer without leaving /workbench. Navigating to the
+   * hub unmounts this page and drops the in-memory batch (FR-6.5), which
+   * looked like a blank Workbench when people used the banner back control.
+   */
+  const closeViewer = useCallback(() => {
+    setOpenFileId(null);
+    window.requestAnimationFrame(() => {
+      const main = document.getElementById("workbench-main");
+      main?.scrollIntoView({ block: "start" });
+      main?.focus({ preventScroll: true });
+    });
+  }, []);
 
   const pending = files.filter(
     (file) => file.status === "reading" || file.status === "checking"
@@ -138,21 +153,28 @@ export function WorkbenchPage() {
         Skip to main content
       </a>
 
-      <div className="route-banner">
-        <Link to="/" className="route-back">
-          ← Accessibility Workbench
-        </Link>
+      <header className="route-banner">
+        {viewingFile ? (
+          <button type="button" className="route-back" onClick={closeViewer}>
+            ← All files
+          </button>
+        ) : (
+          <Link to="/" className="route-back">
+            ← Accessibility Workbench
+          </Link>
+        )}
         <span className="route-banner-tools">
           <ThemeToggle />
           <span className="route-banner-label">Workbench</span>
         </span>
-      </div>
+      </header>
 
       <main
         id="workbench-main"
-        className={`workbench-main${openFile ? " workbench-main-viewer" : ""}`}
+        className={`workbench-main${viewingFile ? " workbench-main-viewer" : ""}`}
+        tabIndex={-1}
       >
-        {openFile?.model && openFile.report ? (
+        {viewingFile && openFile?.model && openFile.report ? (
           <DocumentView
             name={openFile.name}
             model={openFile.model}
@@ -167,7 +189,7 @@ export function WorkbenchPage() {
             onApply={(fix) => applyFixes(openFile.id, [fix])}
             onUndo={() => undoLastFix(openFile.id)}
             onDownload={() => downloadFixed(openFile.id)}
-            onClose={() => setOpenFileId(null)}
+            onClose={closeViewer}
           />
         ) : (
           <>

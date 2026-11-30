@@ -82,6 +82,36 @@ export interface TableCell {
   header: boolean;
   colspan: number;
   rowspan: number;
+  /**
+   * PDF only: the header cell's own `/ID`, which is what other cells point at
+   * to say "this is my header". Only a header cell has one.
+   */
+  id?: string;
+  /**
+   * PDF only: the `/Headers` of a data cell — the ids of the header cells it
+   * belongs to. A cell can be associated with a header on another page, which
+   * is how a table split across pages keeps its headings (FR-5.12).
+   */
+  headers?: string[];
+}
+
+/**
+ * A table fragment that continues one that starts earlier in the file.
+ *
+ * A long table in a PDF is laid out across pages, and a reader sees the part
+ * on each page. Whether that is a fault depends on how the file is tagged: if
+ * every part belongs to one tagged table, the header row still governs them
+ * all and nothing is wrong; if each part is its own table, the later parts
+ * have no headings at all, and a person reading page 4 hears bare numbers.
+ */
+export interface TableContinuation {
+  /** The page the table (and its header row) starts on. */
+  startsOnPage: number;
+  /**
+   * True when this fragment belongs to the same tagged table as that header
+   * row, so the heading relationship already holds and nothing needs fixing.
+   */
+  sameTable: boolean;
 }
 
 export interface TableRow {
@@ -91,6 +121,8 @@ export interface TableRow {
 export interface TableNode extends NodeMetadata {
   type: "table";
   rows: TableRow[];
+  /** PDF only: set when this is the continuation of an earlier table. */
+  continuation?: TableContinuation;
 }
 
 /**

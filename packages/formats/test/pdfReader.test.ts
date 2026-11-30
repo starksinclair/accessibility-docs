@@ -6,6 +6,7 @@
  * faculty member's exported PDF actually carries.
  */
 import { join } from "node:path";
+import { runAccessibilityChecks } from "@accessibility-docs/core";
 import { describe, expect, it } from "vitest";
 import { pdfToModel } from "../src/index.js";
 import {
@@ -181,4 +182,90 @@ describe.each(FIXTURE_PAIRS)("$code", ({ code, fail, pass, alsoReports }) => {
       expect(report.issues).toEqual([]);
     });
   }
+});
+
+/**
+ * A table laid out across pages (FR-4.7d, FR-4.7e).
+ *
+ * pdf.js answers per page, and a spanning table appears on each page in full,
+ * with the other pages' rows present but empty. What the reader keeps, and
+ * what it says about the fragment, is the difference between a false finding
+ * and a true one.
+ */
+describe("tables split across pages", () => {
+  it("keeps only the rows that are on this page", async () => {
+    const model = await readPdfFixture("A011", "pass", "table-spanning-pages");
+    const tables = model.nodes.filter((node) => node.type === "table");
+
+    expect(tables).toHaveLength(2);
+    expect(tables[0].type === "table" && tables[0].rows).toEqual([
+      {
+        cells: [
+          { text: "Assessment", header: true, colspan: 1, rowspan: 1, id: "hdr-0" },
+          { text: "Weight", header: true, colspan: 1, rowspan: 1, id: "hdr-1" },
+        ],
+      },
+      {
+        cells: [
+          { text: "Quizzes", header: false, colspan: 1, rowspan: 1 },
+          { text: "20%", header: false, colspan: 1, rowspan: 1 },
+        ],
+      },
+    ]);
+    // The blank rows that belong to page 2 are gone, rather than showing as
+    // empty rows and making the table look ragged to A012.
+    expect(tables[1].type === "table" && tables[1].rows).toHaveLength(2);
+  });
+
+  /**
+   * One tagged table, laid out over two pages: the header row still governs
+   * the rows on page 2, so there is nothing to report and nothing to fix.
+   */
+  it("reports nothing when the fragments are one tagged table", async () => {
+    const report = await checkPdfFixture("A011", "pass", "table-spanning-pages");
+
+    expect(report.issues).toEqual([]);
+
+    const model = await readPdfFixture("A011", "pass", "table-spanning-pages");
+    const second = model.nodes.filter((node) => node.type === "table")[1];
+    expect(second.type === "table" && second.continuation).toEqual({
+      startsOnPage: 1,
+      sameTable: true,
+    });
+  });
+
+  /**
+   * A table per page is the common export, and then page 2 genuinely has no
+   * headings: A011 fires, and says where the headings actually are.
+   */
+  it("reports A011 against a detached continuation and names the page", async () => {
+    const model = await readPdfFixture(
+      "A011",
+      "fail",
+      "table-continued-on-next-page"
+    );
+    const second = model.nodes.filter((node) => node.type === "table")[1];
+
+    expect(second.type === "table" && second.continuation).toEqual({
+      startsOnPage: 1,
+      sameTable: false,
+    });
+
+    const report = runAccessibilityChecks(model);
+    expect(codes(report)).toEqual(["A011"]);
+    expect(report.issues[0].message).toContain("continues the table on page 1");
+    expect(report.issues[0].location?.page).toBe(2);
+  });
+
+  it("reads a header cell's id and a data cell's header references", async () => {
+    const model = await readPdfFixture("A011", "pass", "table-spanning-pages");
+    const first = model.nodes.filter((node) => node.type === "table")[0];
+
+    expect(
+      first.type === "table" && first.rows[0].cells.map((cell) => cell.id)
+    ).toEqual(["hdr-0", "hdr-1"]);
+    expect(
+      first.type === "table" && first.rows[1].cells[0].headers
+    ).toBeUndefined();
+  });
 });

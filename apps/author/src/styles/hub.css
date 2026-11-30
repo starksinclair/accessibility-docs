@@ -637,6 +637,9 @@ html.dark .bsu-logo-art-reverse {
   height: auto;
   margin-top: var(--space-2);
   border: 0;
+  /* `.doc-table span` sets the cell background and is more specific than
+     `.doc-tagbad`, which left this caption gold on white (1.32:1). */
+  background: var(--carbon);
   justify-self: start;
 }
 

@@ -293,3 +293,150 @@ describe("applyPdfFixes", () => {
     expect(skipped[0].reason).toMatch(/needs full tagging/);
   });
 });
+
+/**
+ * FR-5.12 — giving a continued table its headings back.
+ *
+ * The fix that must *not* happen here is FR-5.9's: promoting this fragment's
+ * first row would lose a row of data and announce every value under the wrong
+ * heading. So each test checks the rows are untouched as well as the finding
+ * being gone.
+ */
+describe("applyPdfFixes: table continued from an earlier page", () => {
+  const target = "A011/fail/table-continued-on-next-page.pdf";
+
+  async function continuationOf(path: string) {
+    const bytes = await fixture(path);
+    const model = await pdfToModel(bytes, { fileName: "weights.pdf" });
+    const table = model.nodes
+      .filter((node) => node.type === "table")
+      .find((node) => node.type === "table" && node.continuation);
+
+    if (!table || table.type !== "table" || !table.continuation) {
+      throw new Error("the fixture has no continued table");
+    }
+    return { bytes, table, continuation: table.continuation };
+  }
+
+  it("points the fragment's cells at the header row on the earlier page", async () => {
+    const { table, continuation } = await continuationOf(target);
+
+    const { model, report, applied } = await rewrite(target, [
+      {
+        kind: "table-headers-from",
+        sourceRef: table.sourceRef ?? "",
+        fromPage: continuation.startsOnPage,
+      },
+    ]);
+
+    expect(applied).toBe(1);
+    expect(codes(report)).toEqual([]);
+
+    const fragment = model.nodes.filter((node) => node.type === "table")[1];
+    expect(fragment.type === "table" && fragment.rows).toEqual([
+      {
+        cells: [
+          { text: "Midterm", header: false, colspan: 1, rowspan: 1, headers: ["hdr-0"] },
+          { text: "30%", header: false, colspan: 1, rowspan: 1, headers: ["hdr-1"] },
+        ],
+      },
+      {
+        cells: [
+          { text: "Final", header: false, colspan: 1, rowspan: 1, headers: ["hdr-0"] },
+          { text: "50%", header: false, colspan: 1, rowspan: 1, headers: ["hdr-1"] },
+        ],
+      },
+    ]);
+  });
+
+  it("promotes no row: the data is still data afterwards", async () => {
+    const { table, continuation } = await continuationOf(target);
+
+    const { model } = await rewrite(target, [
+      {
+        kind: "table-headers-from",
+        sourceRef: table.sourceRef ?? "",
+        fromPage: continuation.startsOnPage,
+      },
+    ]);
+
+    const fragment = model.nodes.filter((node) => node.type === "table")[1];
+    expect(
+      fragment.type === "table" &&
+        fragment.rows.every((row) => row.cells.every((cell) => !cell.header))
+    ).toBe(true);
+  });
+
+  it("leaves the table that holds the header row alone", async () => {
+    const { table, continuation } = await continuationOf(target);
+
+    const { model } = await rewrite(target, [
+      {
+        kind: "table-headers-from",
+        sourceRef: table.sourceRef ?? "",
+        fromPage: continuation.startsOnPage,
+      },
+    ]);
+
+    const first = model.nodes.filter((node) => node.type === "table")[0];
+    expect(first.type === "table" && first.rows[0].cells).toEqual([
+      { text: "Assessment", header: true, colspan: 1, rowspan: 1, id: "hdr-0" },
+      { text: "Weight", header: true, colspan: 1, rowspan: 1, id: "hdr-1" },
+    ]);
+  });
+
+  /** Nothing can point at a header cell that has no `/ID`, so one is minted. */
+  it("mints an id when the header cells have none", async () => {
+    const path = "A011/fail/table-continued-without-header-ids.pdf";
+    const { table, continuation } = await continuationOf(path);
+
+    const { model, report, applied } = await rewrite(path, [
+      {
+        kind: "table-headers-from",
+        sourceRef: table.sourceRef ?? "",
+        fromPage: continuation.startsOnPage,
+      },
+    ]);
+
+    expect(applied).toBe(1);
+    expect(codes(report)).toEqual([]);
+
+    const first = model.nodes.filter((node) => node.type === "table")[0];
+    const ids =
+      first.type === "table" ? first.rows[0].cells.map((cell) => cell.id) : [];
+    expect(ids).toEqual(["a11y-hdr-p1-c1", "a11y-hdr-p1-c2"]);
+
+    const fragment = model.nodes.filter((node) => node.type === "table")[1];
+    expect(
+      fragment.type === "table" && fragment.rows[0].cells[0].headers
+    ).toEqual(["a11y-hdr-p1-c1"]);
+  });
+
+  it("says so when the earlier page has no header row to point at", async () => {
+    const { table } = await continuationOf(target);
+
+    const { applied, skipped } = await rewrite(target, [
+      {
+        kind: "table-headers-from",
+        sourceRef: table.sourceRef ?? "",
+        fromPage: 2,
+      },
+    ]);
+
+    expect(applied).toBe(0);
+    expect(skipped[0].reason).toMatch(/No header row was found on page 2/);
+  });
+
+  it("refuses an untagged PDF with the tagging message", async () => {
+    const { applied, skipped } = await rewrite("A016/fail/untagged.pdf", [
+      {
+        kind: "table-headers-from",
+        sourceRef: "pdf:table#page=2&mcid=0",
+        fromPage: 1,
+      },
+    ]);
+
+    expect(applied).toBe(0);
+    expect(skipped[0].reason).toMatch(/needs full tagging/);
+  });
+});

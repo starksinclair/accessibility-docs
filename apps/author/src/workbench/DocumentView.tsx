@@ -154,7 +154,9 @@ export function DocumentView({
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
             ← All files
           </button>
-          <h2 className="viewer-title">{name}</h2>
+          {/* The file's name is this view's own page heading: the batch
+              page's h1 is unmounted while a file is open. */}
+          <h1 className="viewer-title">{name}</h1>
           <p className="viewer-facts">
             {outline.sections.length}{" "}
             {outline.sections.length === 1 ? unit : units} ·{" "}
