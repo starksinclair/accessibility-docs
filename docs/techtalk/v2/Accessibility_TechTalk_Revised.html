@@ -213,6 +213,14 @@ body{
   display:grid;place-items:center;color:var(--gray);font-size:.82em;margin:.6em 0;
   background:repeating-linear-gradient(45deg,#F6F3F1 0 .6em,#FBF9F8 .6em 1.2em);
 }
+/* a real image dropped into a slide body, outside the mock page */
+.imgfig{margin:0;align-self:center;display:grid;place-items:center}
+.imgfig img{
+  display:block;max-height:13em;max-width:100%;width:auto;height:auto;
+  border:.075em solid var(--rule-soft);border-radius:.4em;
+  background:var(--white);box-shadow:var(--shadow);
+}
+
 .page table{border-collapse:collapse;width:100%;font-size:.88em;margin-top:.4em}
 .page th,.page td{border:.07em solid var(--rule);padding:.4em .6em;text-align:left}
 .page thead th{background:#F2EEEC;font-weight:700}
@@ -564,7 +572,7 @@ const SLIDES = [
 {
   sec: 'Motivation', title: 'A document that looks right and reads wrong',
   html: `
-    <p class="eyebrow">01 · The problem, in one slide</p>
+    <p class="eyebrow">01 · The problem</p>
     <h2>This handout looks fine. <em>Flip the switch.</em></h2>
     <div class="slide-body">
       <div class="switch" role="group" aria-label="View mode">
@@ -770,7 +778,7 @@ const SLIDES = [
     <h2>The right alt text depends on <em>why the image is there</em></h2>
     <p class="standfirst">Same image. Same course. Two different correct answers.
     A tool can suggest a description, but the instructor needs to confirm the purpose of the image.</p>
-    <div class="slide-body">
+    <div class="slide-body" >
       <div class="switch" role="tablist" aria-label="Context">
         <button type="button" role="tab" data-tab="lecture" aria-selected="true">In lecture notes</button>
         <button type="button" role="tab" data-tab="exam" aria-selected="false">In the exam</button>
@@ -778,7 +786,9 @@ const SLIDES = [
       <div class="panes">
         <div class="pane" data-pane="lecture">
           <div class="cards c2">
-            <div class="imgbox" style="height:auto;padding:3em;font-size:1em">[ circuit diagram: series resistors ]</div>
+            <figure class="imgfig"><img src="https://i.ibb.co/Z6S3rGh6/Chat-GPT-Image-Nov-30-2026-11-45-51-AM.png"
+              alt="Circuit diagram: three resistors in series across a 9-volt source, labelled 100, 220 and 330 ohms."></figure>
+           
             <div class="card">
               <span class="tag">Teaching</span>
               <h3>Describe the concept in full.</h3>
@@ -790,7 +800,8 @@ const SLIDES = [
         </div>
         <div class="pane" data-pane="exam" hidden>
           <div class="cards c2">
-            <div class="imgbox" style="height:auto;padding:3em;font-size:1em">[ the same circuit diagram ]</div>
+            <figure class="imgfig"><img src="https://i.ibb.co/Z6S3rGh6/Chat-GPT-Image-Nov-30-2026-11-45-51-AM.png"
+              alt="Circuit diagram: three resistors in series across a 9-volt source, labelled 100, 220 and 330 ohms."></figure>
             <div class="card" style="border-color:var(--cardinal)">
               <span class="tag">Assessing</span>
               <h3>Describe it without answering it.</h3>
@@ -801,10 +812,6 @@ const SLIDES = [
             </div>
           </div>
         </div>
-      </div>
-      <div class="callout" style="margin-top:1.1em">
-        <span class="ic">${ic('people')}</span>
-        <span>In my prototype, the tool can draft an image description. The instructor reviews it because the tool does not know whether the figure is being used for teaching or assessment.</span>
       </div>
     </div>
     <p class="footnote">WCAG 2.2 SC 1.1.1 Non-text Content.</p>`,
