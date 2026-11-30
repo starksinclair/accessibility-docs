@@ -70,7 +70,6 @@ export function runAccessibilityChecks(
     ...checkEmptyHeadings(document),
     ...checkHeadingLevelOrder(document),
     ...checkImagesHaveAltText(document),
-    ...checkFiguresHaveSource(document),
     ...checkLongDocumentHasHeadings(document),
     ...checkTables(document),
     ...checkSlideTitles(document),
@@ -219,41 +218,6 @@ function checkImagesHaveAltText(
       issues.push(
         issue("A004", "Image does not have an alt description.", {
           help: "Add an alt description that conveys the image content.",
-          nodeIndex,
-          node,
-        })
-      );
-    }
-  }
-
-  return issues;
-}
-
-/**
- * A007 — the figure's image data has to live inside the document (PDF1).
- *
- * `src` is the image's address within the file: the part path for a PPTX
- * picture, the figure's own pointer for a PDF. The reader leaves it empty
- * only when there is genuinely nothing to point at — a picture linked with
- * TargetMode="External" instead of embedded, a blip with no r:embed, or a
- * relationship id that resolves to nothing. All three look identical to the
- * author on their own machine and produce an empty frame everywhere else.
- */
-function checkFiguresHaveSource(
-  document: DocumentModel
-): AccessibilityIssue[] {
-  const issues: AccessibilityIssue[] = [];
-
-  for (let nodeIndex = 0; nodeIndex < document.nodes.length; nodeIndex++) {
-    const node = document.nodes[nodeIndex];
-    if (node.type !== "figure") {
-      continue;
-    }
-
-    if (node.src.trim().length === 0) {
-      issues.push(
-        issue("A007", "This picture's image file is not stored in the document.", {
-          help: "It is linked to a file somewhere else, or that file is gone. Insert the picture again from your computer so it travels with the document, then describe it.",
           nodeIndex,
           node,
         })

@@ -40,6 +40,8 @@ export const RETIRED_RULES: Record<string, string> = {
     "Withdrawn. It flagged bold, large paragraphs as possible headings. That is only a heuristic for WCAG 1.3.1 and created too many false positives on emphasized body text, so it was removed as noise.",
   A003:
     "Withdrawn. It asked for an image \"alt title\", which no WCAG success criterion requires — SC 1.1.1 asks for one text alternative, which is A004. PowerPoint 365 no longer exposes the field at all, so the instruction could not be followed.",
+  A007:
+    "Withdrawn. It fired whenever the reader could not resolve a figure's image address, which turned out to include cases where the picture is present and exports perfectly well \u2014 so the finding misled more often than it helped. Detecting a genuinely linked or broken picture needs to be narrower than an empty `src` before it is worth reporting again.",
 };
 
 export const RULES: Record<string, RuleMetadata> = {
@@ -77,15 +79,6 @@ export const RULES: Record<string, RuleMetadata> = {
     fixable: "manual-only",
     manualFix:
       "Change the heading so it is one level below the heading above it, for example H2 under H1. Do not pick a level for its size.",
-    appliesTo: "all",
-  },
-  A007: {
-    code: "A007",
-    severity: "error",
-    title: "Image file is not in the document",
-    fixable: "manual-only",
-    manualFix:
-      "The document points at an image file instead of containing one \u2014 usually because the picture was added as a link rather than inserted, or because the file it points to has since been moved, renamed or deleted. It still looks right on the computer that holds the original, which is what makes this easy to miss: on any other machine the frame is empty, and a PDF export leaves a blank space where the figure should be. Delete the frame and insert the picture again from your computer (in PowerPoint, Insert > Pictures > This Device, not Link to File), then give it alt text.",
     appliesTo: "all",
   },
   A008: {

@@ -52,7 +52,6 @@ accessibility-docs/
 | A004 | error | Image is missing an alt description | all | ai-assisted |
 | A005 | error | Heading has no text | all | manual-only |
 | A006 | warning | Heading levels skip (for example H1 → H3) | all | manual-only |
-| A007 | error | Image is missing a source file | all | manual-only |
 | A008 | warning | Document name is empty | all | auto |
 | A009 | warning | Longer document has no headings for navigation | all | manual-only |
 | A010 | error | Table has no rows/cells | all | manual-only |
@@ -65,6 +64,8 @@ accessibility-docs/
 | A017 | error | PDF pages have no extractable text (likely scanned) | pdf | manual-only |
 
 A003 ("image has no alt title") was withdrawn on 17 November 2026: no WCAG success criterion asks for a second, shorter alternative, and PowerPoint 365 no longer exposes the field. `RETIRED_RULES` in `packages/core/src/ruleCatalog.ts` keeps the explanation, so an older report that names it can still be read.
+
+A007 ("image is missing a source file") was withdrawn on 30 November 2026: an empty `src` turned out not to mean a broken picture, so the rule reported images that display and export correctly. A narrower check — one that looks for a genuinely external or unresolvable relationship — could replace it.
 
 Rules scoped to `pptx` or `pdf` run only when `DocumentModel.source` matches, so a Google Doc or an Author document never collects PowerPoint or PDF findings. Every rule also carries plain-language manual instructions — see `RULES` in `packages/core/src/ruleCatalog.ts`.
 

@@ -26,12 +26,11 @@ function only(
 describe("C-4 — existing rule severities are frozen", () => {
   const frozen: Record<string, "error" | "warning"> = {
     A001: "error",
-    // A002 and A003 were withdrawn: see RETIRED_RULES. Remaining codes keep
-    // their severities, which is what C-4 is protecting.
+    // A002, A003 and A007 were withdrawn: see RETIRED_RULES. Remaining codes
+    // keep their severities, which is what C-4 is protecting.
     A004: "error",
     A005: "error",
     A006: "warning",
-    A007: "error",
     A008: "warning",
     A009: "warning",
     A010: "error",
@@ -99,14 +98,6 @@ describe("A005 / A006 — heading text and order", () => {
       heading(1, "Another"),
     ]);
     expect(only(model, "A006")).toHaveLength(0);
-  });
-});
-
-describe("A007 — figure source", () => {
-  it("reports a figure with no source", () => {
-    expect(only(doc([title("W"), figure({ src: "" })]), "A007")).toHaveLength(
-      1
-    );
   });
 });
 

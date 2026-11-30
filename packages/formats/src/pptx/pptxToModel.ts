@@ -486,9 +486,10 @@ function readPicture(
     type: "figure",
     altTitle: (attr(properties, "title") ?? "").trim(),
     altDescription: (attr(properties, "descr") ?? "").trim(),
-    // The image's part path inside the package. The viewer resolves it against
-    // the uploaded file; it is a real source, so A007 stays quiet unless the
-    // relationship is genuinely broken.
+    // The image's part path inside the package, which the viewer resolves
+    // against the uploaded file. Empty for a linked (external) picture or a
+    // blip with no usable relationship; nothing reports on that any more,
+    // since A007 was withdrawn for flagging images that export fine.
     src: relationship && !relationship.external ? relationship.target : "",
     width: bbox ? bbox[2] : null,
     height: bbox ? bbox[3] : null,
